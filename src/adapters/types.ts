@@ -127,6 +127,8 @@ export interface SlackAdapter {
   /** Sends a DM; returns where it landed so a thread reply can follow. */
   sendDm(slackUserId: string, message: SlackMessage): Promise<{ channel: string; ts: string }>;
   postInThread(channel: string, threadTs: string, message: SlackMessage): Promise<void>;
+  /** Posts to a channel the app has been invited to. */
+  postToChannel(channel: string, message: SlackMessage): Promise<void>;
   /** Answers a button click through its response_url, replacing the clicked message. */
   respond(responseUrl: string, message: SlackMessage & { replace_original: boolean }): Promise<void>;
 }

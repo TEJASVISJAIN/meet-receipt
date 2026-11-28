@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import * as calendarCron from "@/app/api/cron/calendar/route";
 import * as health from "@/app/api/health/route";
 import * as closePolls from "@/app/api/cron/close-polls/route";
+import * as digestCron from "@/app/api/cron/digest/route";
 import * as purgeTranscripts from "@/app/api/cron/purge-transcripts/route";
 import * as slackUsersCron from "@/app/api/cron/slack-users/route";
 import * as recallWebhook from "@/app/api/recall/webhook/route";
@@ -20,6 +21,7 @@ export const replayableRoutes: Record<string, RouteModule> = {
   "/api/cron/slack-users": slackUsersCron,
   "/api/cron/purge-transcripts": purgeTranscripts,
   "/api/cron/close-polls": closePolls,
+  "/api/cron/digest": digestCron,
   "/api/recall/webhook": recallWebhook,
   "/api/slack/interactivity": slackInteractivity,
 };

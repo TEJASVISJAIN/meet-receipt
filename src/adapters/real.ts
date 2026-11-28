@@ -256,6 +256,10 @@ const slack: SlackAdapter = {
     await slackApi("chat.postMessage", { channel, thread_ts: threadTs, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
   },
 
+  async postToChannel(channel, message) {
+    await slackApi("chat.postMessage", { channel, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
+  },
+
   async respond(responseUrl, message) {
     // response_url is pre-authorized by Slack: no token.
     const response = await fetch(responseUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) });

@@ -120,6 +120,12 @@ class FakeSlack {
     this.threadReplies.push({ channel, threadTs, message });
   }
 
+  channelPosts: { channel: string; message: SlackMessage }[] = [];
+
+  async postToChannel(channel: string, message: SlackMessage) {
+    this.channelPosts.push({ channel, message });
+  }
+
   async respond(responseUrl: string, message: SlackMessage & { replace_original: boolean }) {
     this.responses.push({ responseUrl, message });
   }

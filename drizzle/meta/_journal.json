@@ -85,6 +85,13 @@
       "when": 1795902004929,
       "tag": "0011_poll",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795902823948,
+      "tag": "0012_digest",
+      "breakpoints": true
     }
   ]
 }

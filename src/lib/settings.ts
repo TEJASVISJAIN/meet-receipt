@@ -58,6 +58,13 @@ export const settingsInput = z.object({
   consentText: z.string().trim().min(1).max(500),
   founderAllowlist: z.union([emailList, z.array(z.email()).min(1)]),
   transcriptRetentionDays: z.coerce.number().int().min(1).max(30),
+  // Slack channel ID for the digest when there's more than one founder; blank means none.
+  digestChannel: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || null)
+    .pipe(z.string().regex(/^[CG][A-Z0-9]{6,}$/, "Use the channel ID (starts with C or G), from the channel's details in Slack").nullable()),
 });
 
 export async function updateSettings(input: z.output<typeof settingsInput>): Promise<OrgSettings> {

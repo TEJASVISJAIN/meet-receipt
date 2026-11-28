@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/close-polls",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/digest",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

@@ -58,6 +58,13 @@ async function SettingsForm({ searchParams }: { searchParams: PageProps<"/settin
               <input name="timezone" defaultValue={settings.timezone} placeholder="Asia/Kolkata" required />
             </label>
           </div>
+          <label>
+            Private Slack channel for the digest
+            <input name="digestChannel" defaultValue={settings.digestChannel ?? ""} placeholder="C0123456789" />
+            <small>
+              Used when more than one founder is on the allowlist. Paste the channel ID from the channel&apos;s details, then invite the Meet Receipt app to the channel. With one founder, or no channel set, the digest goes to each founder as a DM.
+            </small>
+          </label>
         </fieldset>
 
         <fieldset>

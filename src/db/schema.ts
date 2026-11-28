@@ -312,3 +312,13 @@ export const pollVote = pgTable("poll_vote", {
   meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
   value: text("value", { enum: ["worth", "partly", "not"] }).notNull(),
 });
+
+/** One row per digest period, inserted before sending so a period is never sent twice. */
+export const digestRun = pgTable("digest_run", {
+  id: serial("id").primaryKey(),
+  periodStart: timestamp("period_start", { withTimezone: true }).notNull().unique(),
+  periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  /** "channel:C0123" or "dm:" plus the founder emails it reached. */
+  destination: text("destination").notNull(),
+});
