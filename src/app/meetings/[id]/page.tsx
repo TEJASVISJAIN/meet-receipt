@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AppHeader, FormStatus } from "@/components/app-header";
 import { dateTimeFormat, PLATFORM_LABEL, perYearLabel, usd0, usd2 } from "@/components/format";
+import { RecomputeForm } from "@/components/recompute-form";
 import { getMeeting, type MeetingDetail } from "@/lib/meetings";
 import { listRoster } from "@/lib/roster";
 import { requireFounderPage } from "@/lib/page-session";
@@ -182,6 +183,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
           </table>
         </div>
       </section>
+
+      <RecomputeForm action={`/api/meetings/${detail.id}/recompute`} scope="meeting" />
     </>
   );
 }

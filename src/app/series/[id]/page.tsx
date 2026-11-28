@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { AppHeader } from "@/components/app-header";
+import { AppHeader, FormStatus } from "@/components/app-header";
+import { RecomputeForm } from "@/components/recompute-form";
 import { dateTimeFormat, perYearLabel, usd0 } from "@/components/format";
 import { Sparkline } from "@/components/sparkline";
 import { Trend } from "@/components/trend";
@@ -9,19 +10,19 @@ import { requireFounderPage } from "@/lib/page-session";
 import { getSeries } from "@/lib/series";
 import { getSettings } from "@/lib/settings";
 
-export default function SeriesDetailPage({ params }: PageProps<"/series/[id]">) {
+export default function SeriesDetailPage({ params, searchParams }: PageProps<"/series/[id]">) {
   return (
     <main className="wide">
       <Suspense fallback={<p className="eyebrow">Meet Receipt</p>}>
-        <SeriesDetail params={params} />
+        <SeriesDetail params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function SeriesDetail({ params }: { params: PageProps<"/series/[id]">["params"] }) {
+async function SeriesDetail({ params, searchParams }: { params: PageProps<"/series/[id]">["params"]; searchParams: PageProps<"/series/[id]">["searchParams"] }) {
   const founder = await requireFounderPage();
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const [detail, { timezone }] = await Promise.all([getSeries(decodeURIComponent(id)), getSettings()]);
   if (!detail) notFound();
   const when = dateTimeFormat(timezone);
@@ -29,6 +30,7 @@ async function SeriesDetail({ params }: { params: PageProps<"/series/[id]">["par
   return (
     <>
       <AppHeader founder={founder} current="/series" />
+      <FormStatus saved={query.saved} error={query.error} />
       <p className="crumbs"><Link href="/series">Recurring meetings</Link> /</p>
       <h1>{detail.title}</h1>
       <div className="stats">
@@ -68,6 +70,8 @@ async function SeriesDetail({ params }: { params: PageProps<"/series/[id]">["par
         </div>
         {detail.recurrence && <p className="muted small mono">{detail.recurrence.join(" ")}</p>}
       </section>
+
+      <RecomputeForm action={`/api/series/${encodeURIComponent(detail.id)}/recompute`} scope="series" />
     </>
   );
 }

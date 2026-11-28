@@ -36,6 +36,8 @@ export const person = pgTable("person", {
   /** Always true for Workspace-domain emails; true for contractors the founder marks internal. */
   isInternal: boolean("is_internal").notNull().default(true),
   slackUserId: text("slack_user_id"),
+  /** The email on their Slack profile, when it isn't their work email. */
+  slackEmail: text("slack_email"),
   /** Last successful calendar poll; null means the 90-day backfill has not run for this person. */
   calendarSyncedAt: timestamp("calendar_synced_at", { withTimezone: true }),
 });

@@ -77,7 +77,7 @@ curl -s -H "Authorization: Bearer $SLACK_BOT_TOKEN" https://slack.com/api/auth.t
 # → "ok": true and the workspace name
 ```
 
-Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cron Jobs** (it also runs hourly). People & rates then marks anyone whose email doesn't match a Slack account as "not in Slack". They won't get alerts or receipts until it matches, for example when their Slack profile uses a personal email.
+Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cron Jobs** (it also runs hourly). People & rates then marks anyone whose email doesn't match a Slack account as "not in Slack". They won't get alerts or receipts until it matches. When their Slack profile uses a different email (often a personal one), enter it on Home under "People not linked to Slack"; it's kept from then on.
 
 **Receipts after meetings:** once a recorded meeting is processed, attendees, the organizer and (over the threshold) founders each get one DM, at the level of detail their role allows:
 - Attendees: the meeting's total cost, scheduled vs actual time, decisions, action items, open questions, and three poll buttons (they need the Interactivity URL from step 3 above).

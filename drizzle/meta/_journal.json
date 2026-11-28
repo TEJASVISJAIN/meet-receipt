@@ -92,6 +92,13 @@
       "when": 1795902823948,
       "tag": "0012_digest",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795903234508,
+      "tag": "0013_slack_email",
+      "breakpoints": true
     }
   ]
 }

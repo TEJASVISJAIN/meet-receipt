@@ -13,7 +13,7 @@ describe("founder access", () => {
   it("lets an allowlisted founder sign in and read settings with the PRD defaults", async () => {
     const { response, cookie } = await signIn("founder@acme.test");
     expect(response.status).toBe(307);
-    expect(new URL(response.headers.get("location")!).pathname).toBe("/meetings");
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/");
 
     const read = await settings.GET(request("/api/settings", { cookie }));
     expect(read.status).toBe(200);

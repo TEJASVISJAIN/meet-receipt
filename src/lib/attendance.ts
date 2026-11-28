@@ -87,7 +87,7 @@ export async function retryUnprocessedBots(now: Date): Promise<{ processed: numb
   return { processed, errors };
 }
 
-async function keepScheduledAsActual(meetingId: number) {
+export async function keepScheduledAsActual(meetingId: number) {
   const lines = await db.select().from(meetingAttendee).where(eq(meetingAttendee.meetingId, meetingId));
   for (const line of lines) {
     await db.update(meetingAttendee).set({ actualMinutes: line.scheduledMinutes, costActual: line.costScheduled }).where(eq(meetingAttendee.id, line.id));
