@@ -248,7 +248,18 @@ const slack: SlackAdapter = {
 
   async sendDm(slackUserId, message) {
     const { channel } = await slackApi<{ channel: { id: string } }>("conversations.open", { users: slackUserId });
-    await slackApi("chat.postMessage", { channel: channel.id, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
+    const posted = await slackApi<{ channel: string; ts: string }>("chat.postMessage", { channel: channel.id, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
+    return { channel: posted.channel, ts: posted.ts };
+  },
+
+  async postInThread(channel, threadTs, message) {
+    await slackApi("chat.postMessage", { channel, thread_ts: threadTs, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
+  },
+
+  async respond(responseUrl, message) {
+    // response_url is pre-authorized by Slack: no token.
+    const response = await fetch(responseUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) });
+    if (!response.ok) throw new Error(`Slack response_url failed: ${response.status}`);
   },
 };
 let anthropicClient: Anthropic | undefined;

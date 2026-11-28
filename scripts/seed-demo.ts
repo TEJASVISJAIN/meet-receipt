@@ -7,9 +7,9 @@ import { extractMeeting } from "@/lib/extraction";
 import { recomputeSpeakingShare } from "@/lib/speaking-share";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { syncCalendars } from "@/lib/calendar-sync";
-import { and, desc, eq, isNotNull, lt, notLike } from "drizzle-orm";
+import { and, desc, eq, isNotNull, like, lt, notLike } from "drizzle-orm";
 import { db } from "@/db/client";
-import { bot, extraction, meeting, person } from "@/db/schema";
+import { bot, extraction, meeting, person, poll, pollResponse, pollVote } from "@/db/schema";
 import { processFinishedBot } from "@/lib/attendance";
 import { addPerson, createRateBand, listRateBands, listRoster } from "@/lib/roster";
 
@@ -185,6 +185,15 @@ async function main() {
     // A re-run's sync may already have extracted this transcript with the generic canned output.
     await db.delete(extraction).where(eq(extraction.meetingId, target.id));
     await extractMeeting(target.id, new Date());
+    // A closed poll with five answers, so the meeting page shows the aggregate.
+    const opened = new Date(target.scheduledEnd.getTime() + 15 * 60_000);
+    const [existingPoll] = await db.select({ id: poll.id }).from(poll).where(eq(poll.meetingId, target.id));
+    if (!existingPoll) {
+      await db.insert(poll).values({ meetingId: target.id, openedAt: opened, closesAt: new Date(opened.getTime() + 24 * 3_600_000), closedAt: new Date(opened.getTime() + 24 * 3_600_000) });
+      const voters = (await db.select({ id: person.id }).from(person).where(like(person.email, "%.demo@%"))).slice(0, 5);
+      for (const voter of voters) await db.insert(pollResponse).values({ meetingId: target.id, personId: voter.id, respondedAt: opened });
+      await db.insert(pollVote).values((["worth", "worth", "partly", "worth", "not"] as const).slice(0, voters.length).map((value) => ({ meetingId: target.id, value })));
+    }
   }
 
   console.log(`Seeded demo data: ${result.meetingsUpserted} meetings from ${result.calendarsPolled} calendars, ${recorded.length} recorded. Open /meetings.`);

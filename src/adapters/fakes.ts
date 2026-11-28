@@ -108,8 +108,20 @@ class FakeSlack {
     return this.users;
   }
 
+  threadReplies: { channel: string; threadTs: string; message: SlackMessage }[] = [];
+  responses: { responseUrl: string; message: SlackMessage & { replace_original: boolean } }[] = [];
+
   async sendDm(slackUserId: string, message: SlackMessage) {
     this.sentDms.push({ slackUserId, message });
+    return { channel: `D${slackUserId}`, ts: `${this.sentDms.length}.000100` };
+  }
+
+  async postInThread(channel: string, threadTs: string, message: SlackMessage) {
+    this.threadReplies.push({ channel, threadTs, message });
+  }
+
+  async respond(responseUrl: string, message: SlackMessage & { replace_original: boolean }) {
+    this.responses.push({ responseUrl, message });
   }
 }
 

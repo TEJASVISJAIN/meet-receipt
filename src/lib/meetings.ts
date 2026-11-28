@@ -5,6 +5,7 @@ import { fromIso, totalMinutes } from "./intervals";
 import { latestBotFor } from "./bots";
 import { getSeries } from "./series";
 import { extractionFor } from "./extraction";
+import { pollFor } from "./poll";
 import { speakingShareFor } from "./speaking-share";
 import { transcriptFor } from "./transcripts";
 
@@ -87,7 +88,7 @@ export async function getMeeting(id: number) {
   if (!Number.isInteger(id)) return null;
   const [row] = await db.select().from(meeting).where(eq(meeting.id, id));
   if (!row) return null;
-  const [attendees, seriesSummary, latestBot, participants, transcriptView, extractionView, speakingView, receiptsSent] = await Promise.all([
+  const [attendees, seriesSummary, latestBot, participants, transcriptView, extractionView, speakingView, receiptsSent, pollView] = await Promise.all([
     db
       .select({
         email: meetingAttendee.email,
@@ -130,6 +131,7 @@ export async function getMeeting(id: number) {
       .leftJoin(person, eq(alert.recipientEmail, person.email))
       .where(and(eq(alert.meetingId, id), inArray(alert.type, ["receipt_attendee", "receipt_organizer", "founder_cost_alert"])))
       .orderBy(asc(alert.sentAt), asc(alert.id)),
+    pollFor(id),
   ]);
   return {
     id: row.id,
@@ -167,6 +169,7 @@ export async function getMeeting(id: number) {
     transcript: transcriptView,
     extraction: extractionView,
     speakingShare: speakingView,
+    poll: pollView,
     receipts: receiptsSent.map((receipt) => ({ ...receipt, sentAt: receipt.sentAt.toISOString() })),
     participants: participants.map(({ intervals, ...participant }) => ({ ...participant, minutes: totalMinutes(fromIso(intervals)) })),
     series: seriesSummary

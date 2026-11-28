@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /** Single-tenant: exactly one row, id = 1. */
 export const orgSettings = pgTable("org_settings", {
@@ -132,6 +132,11 @@ export const alert = pgTable(
     /** The meeting cost the alert reported, used to re-alert only when it grows. */
     cost: numeric("cost", { precision: 12, scale: 2, mode: "number" }).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+    /** Where a receipt DM landed, so the poll result can be posted in its thread. */
+    slackChannel: text("slack_channel"),
+    slackTs: text("slack_ts"),
+    /** The receipt carried poll buttons: only these recipients may vote. */
+    withPoll: boolean("with_poll").notNull().default(false),
   },
   (table) => [
     index("alert_lookup_idx").on(table.type, table.recipientEmail),
@@ -274,3 +279,36 @@ export const speakingShare = pgTable(
   },
   (table) => [index("speaking_share_meeting_idx").on(table.meetingId)],
 );
+
+/** The "was this worth your time" poll for a meeting: opens with the first receipt, closes 24 hours later. */
+export const poll = pgTable("poll", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull().unique().references(() => meeting.id, { onDelete: "cascade" }),
+  openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+  closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+});
+
+export type PollValue = "worth" | "partly" | "not";
+
+/** Who answered, never what. One per person per meeting. */
+export const pollResponse = pgTable(
+  "poll_response",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+    personId: integer("person_id").notNull().references(() => person.id, { onDelete: "cascade" }),
+    respondedAt: timestamp("responded_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [unique("poll_response_once").on(table.meetingId, table.personId)],
+);
+
+/**
+ * What was answered, never who. Deliberately no person column, no timestamp and no sequential id:
+ * a random id and no time mean a vote can't be lined up with a response by order or by clock.
+ */
+export const pollVote = pgTable("poll_vote", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+  value: text("value", { enum: ["worth", "partly", "not"] }).notNull(),
+});

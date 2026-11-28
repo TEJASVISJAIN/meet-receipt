@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Adds what Vercel cron and Recall would send, so replayed steps pass the same checks as real ones. */
+/** Adds what Vercel cron, Recall and Slack would send, so replayed steps pass the same checks as real ones. */
 function authenticateAsOutsideWorld(path: string, headers: Headers, body: string) {
   if (path.startsWith("/api/cron/") && process.env.CRON_SECRET) headers.set("authorization", `Bearer ${process.env.CRON_SECRET}`);
   const secret = process.env.RECALL_WEBHOOK_SECRET;
@@ -68,6 +68,12 @@ function authenticateAsOutsideWorld(path: string, headers: Headers, body: string
     headers.set("webhook-id", id);
     headers.set("webhook-timestamp", timestamp);
     headers.set("webhook-signature", `v1,${signature}`);
+  }
+  const slackSecret = process.env.SLACK_SIGNING_SECRET;
+  if (path === "/api/slack/interactivity" && slackSecret) {
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    headers.set("x-slack-request-timestamp", timestamp);
+    headers.set("x-slack-signature", `v0=${createHmac("sha256", slackSecret).update(`v0:${timestamp}:${body}`).digest("hex")}`);
   }
 }
 

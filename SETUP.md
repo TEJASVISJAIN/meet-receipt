@@ -69,7 +69,7 @@ After that, the calendar cron (`/api/cron/calendar`) imports the last 90 days fo
 2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `im:write`, `users:read`, `users:read.email`. Nothing else.
 3. **Interactivity & Shortcuts**: on. Request URL `https://<your-domain>/api/slack/interactivity`. This handles poll buttons and the digest threshold control.
 4. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-…`) into `SLACK_BOT_TOKEN`.
-5. **Basic Information → Signing Secret** goes into `SLACK_SIGNING_SECRET`.
+5. **Basic Information → Signing Secret** goes into `SLACK_SIGNING_SECRET`. The interactivity endpoint refuses any request without a valid Slack signature, so poll buttons fail until this is set.
 
 **Verify:**
 ```sh
@@ -80,10 +80,12 @@ curl -s -H "Authorization: Bearer $SLACK_BOT_TOKEN" https://slack.com/api/auth.t
 Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cron Jobs** (it also runs hourly). People & rates then marks anyone whose email doesn't match a Slack account as "not in Slack". They won't get alerts or receipts until it matches, for example when their Slack profile uses a personal email.
 
 **Receipts after meetings:** once a recorded meeting is processed, attendees, the organizer and (over the threshold) founders each get one DM, at the level of detail their role allows:
-- Attendees: the meeting's total cost, scheduled vs actual time, decisions, action items, open questions, and three poll buttons (the buttons start working with slice 12's Interactivity URL).
+- Attendees: the meeting's total cost, scheduled vs actual time, decisions, action items, open questions, and three poll buttons (they need the Interactivity URL from step 3 above).
 - Organizer: the same, plus speaking share by name and an attendance line in counts, never names.
 - Founders, when the recorded cost is over the threshold: everything, plus the per-person breakdown and flags such as an unmatched participant or estimated rates.
 - Unrecorded meetings over the threshold send only the organizer's receipt; 1:1s and small meetings send nothing. Nothing is sent for meetings that ended before the calendar was connected, or more than two days ago.
+
+**The poll:** one answer per person, anonymous by design: the table of who answered has no answers in it, and the table of answers has no people, times or ordering in it. Founders see only the counts, and only from three answers. Polls close 24 hours after the first receipt (`/api/cron/close-polls`, hourly); the result is then posted under each receipt if three or more people answered.
 
 **What organizers will see:** when a meeting is created or grows so its scheduled cost passes the alert threshold (Settings, default $1,000), the organizer gets one DM with the meeting name, head count and approximate hourly cost, never per-person figures. Recurring meetings alert once per series. Nothing is sent about meetings that already existed when the calendar was first connected.
 

@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { alert, extraction, meeting, meetingParticipant, orgSettings, person } from "@/db/schema";
 import { latestBotFor } from "./bots";
 import { MAX_EXTRACTION_ATTEMPTS } from "./extraction";
+import { openPoll } from "./poll";
 import { fromIso } from "./intervals";
 import { getMeeting, type MeetingDetail } from "./meetings";
 import { attendanceLine, composeReceipt, type Audience, type ReceiptData } from "./receipt-message";
@@ -66,8 +67,11 @@ export async function sendReceipts(now: Date, onlyMeetingIds?: number[]): Promis
         .onConflictDoNothing()
         .returning({ id: alert.id });
       if (claimed.length === 0) continue;
+      const withPoll = attended && row.botEligible && row.botKickedAtMinute === null && !row.botNotAdmitted;
       try {
-        await adapters().slack.sendDm(recipient.slackUserId, composeReceipt(data, audience, { poll: attended && row.botEligible && row.botKickedAtMinute === null && !row.botNotAdmitted }));
+        const landed = await adapters().slack.sendDm(recipient.slackUserId, composeReceipt(data, audience, { poll: withPoll }));
+        await db.update(alert).set({ slackChannel: landed.channel, slackTs: landed.ts, withPoll }).where(eq(alert.id, claimed[0].id));
+        if (withPoll) await openPoll(row.id, now);
         sent += 1;
       } catch (error) {
         // Release the claim so the next cron run tries again.

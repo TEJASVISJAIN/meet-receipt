@@ -150,6 +150,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
 
       <SpeakingShareSection speakingShare={detail.speakingShare} />
 
+      <PollSection poll={detail.poll} timezone={timezone} />
+
       <ReceiptsSection receipts={detail.receipts} timezone={timezone} />
 
       <TranscriptSection transcript={detail.transcript} timezone={timezone} />
@@ -237,6 +239,32 @@ function OutcomeSection({ extraction }: { extraction: MeetingDetail["extraction"
           )}
           <p className="muted small">Extracted from the transcript by {extraction.model}. Speech recognition can mishear; check anything that matters.</p>
         </>
+      )}
+    </section>
+  );
+}
+
+/** The anonymous poll: counts only, and only from three answers. Who voted what is never stored together. */
+function PollSection({ poll, timezone }: { poll: MeetingDetail["poll"]; timezone: string }) {
+  if (!poll) return null;
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    <section className="card">
+      <h2>&ldquo;Was this worth your time?&rdquo;</h2>
+      <p className="muted small">
+        Anonymous poll on the receipt, {poll.status === "open" ? `open until ${time.format(new Date(poll.closesAt))}` : "closed"}. {poll.responses} {poll.responses === 1 ? "person has" : "people have"} answered.
+      </p>
+      {poll.aggregate ? (
+        <ul className="topics">
+          {(["worth", "partly", "not"] as const).map((value) => (
+            <li key={value}>
+              <span className="topic-bar" style={{ width: `${(poll.aggregate![value] / poll.responses) * 100}%` }} />
+              <span>{{ worth: "Worth it", partly: "Partly", not: "Not worth it" }[value]}</span> <span className="muted num">{poll.aggregate![value]}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Results appear once three people have answered, so no single answer can be worked out.</p>
       )}
     </section>
   );
