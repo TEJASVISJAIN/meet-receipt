@@ -80,6 +80,7 @@ export interface RosterEntry {
   band: string | null;
   hourlyRate: number;
   estimated: boolean;
+  slackLinked: boolean;
 }
 
 export async function listRoster(): Promise<RosterEntry[]> {
@@ -97,11 +98,12 @@ export async function listRoster(): Promise<RosterEntry[]> {
         rateBandId: person.rateBandId,
         band: rateBand.name,
         bandRate: rateBand.hourlyRate,
+        slackUserId: person.slackUserId,
       })
       .from(person)
       .leftJoin(rateBand, eq(person.rateBandId, rateBand.id))
       .orderBy(asc(person.name)),
   ]);
   const allRates = bands.map((band) => band.hourlyRate);
-  return rows.map(({ bandRate, ...row }) => ({ ...row, ...rateFor(bandRate, allRates, loadedMultiplier) }));
+  return rows.map(({ bandRate, slackUserId, ...row }) => ({ ...row, slackLinked: slackUserId !== null, ...rateFor(bandRate, allRates, loadedMultiplier) }));
 }

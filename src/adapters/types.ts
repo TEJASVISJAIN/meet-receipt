@@ -61,7 +61,16 @@ export interface SlackMessage {
   blocks?: unknown[];
 }
 
+export interface SlackUser {
+  id: string;
+  email: string | null;
+  deleted: boolean;
+  isBot: boolean;
+}
+
 export interface SlackAdapter {
+  /** Every member of the workspace (users.list); emails need the users:read.email scope. */
+  listUsers(): Promise<SlackUser[]>;
   sendDm(slackUserId: string, message: SlackMessage): Promise<void>;
 }
 

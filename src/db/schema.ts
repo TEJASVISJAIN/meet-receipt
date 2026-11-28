@@ -13,6 +13,8 @@ export const orgSettings = pgTable("org_settings", {
   founderAllowlist: text("founder_allowlist").array().notNull(),
   transcriptRetentionDays: integer("transcript_retention_days").notNull().default(30),
   digestChannel: text("digest_channel"),
+  /** Set when the first calendar sync finishes; pre-meeting alerts start after it so connecting doesn't DM about old invites. */
+  calendarFirstSyncedAt: timestamp("calendar_first_synced_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -101,3 +103,21 @@ export const series = pgTable("series", {
   /** The calendar the series was last seen on, used to read its master event. */
   seenOnCalendarOf: text("seen_on_calendar_of").notNull(),
 });
+
+/** Every message the app sends about a meeting, so nobody is told the same thing twice. */
+export const alert = pgTable(
+  "alert",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").references(() => meeting.id, { onDelete: "set null" }),
+    /** Set for recurring meetings: alerts dedupe per series, not per occurrence. */
+    seriesId: text("series_id"),
+    type: text("type", { enum: ["pre_meeting_threshold"] }).notNull(),
+    recipientEmail: text("recipient_email").notNull(),
+    slackUserId: text("slack_user_id").notNull(),
+    /** The meeting cost the alert reported, used to re-alert only when it grows. */
+    cost: numeric("cost", { precision: 12, scale: 2, mode: "number" }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("alert_lookup_idx").on(table.type, table.recipientEmail)],
+);

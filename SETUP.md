@@ -77,6 +77,10 @@ curl -s -H "Authorization: Bearer $SLACK_BOT_TOKEN" https://slack.com/api/auth.t
 # → "ok": true and the workspace name
 ```
 
+Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cron Jobs** (it also runs hourly). People & rates then marks anyone whose email doesn't match a Slack account as "not in Slack". They won't get alerts or receipts until it matches, for example when their Slack profile uses a personal email.
+
+**What organizers will see:** when a meeting is created or grows so its scheduled cost passes the alert threshold (Settings, default $1,000), the organizer gets one DM with the meeting name, head count and approximate hourly cost, never per-person figures. Recurring meetings alert once per series. Nothing is sent about meetings that already existed when the calendar was first connected.
+
 ## 6. Recall.ai (meeting bot)
 
 1. Sign up at [recall.ai](https://www.recall.ai/) in the **us-west-2** region. Pay-as-you-go: $0.50 per recording hour + $0.15 per hour for transcription, 5 free hours, no sandbox.

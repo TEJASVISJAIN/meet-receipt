@@ -1,6 +1,6 @@
 import { Google, decodeIdToken } from "arctic";
 import { importPKCS8, SignJWT } from "jose";
-import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, SlackAdapter } from "./types";
+import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, SlackAdapter, SlackUser } from "./types";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -121,7 +121,49 @@ const calendar: CalendarAdapter = {
   },
 };
 const recall: RecallAdapter = { createBot: () => notYetBuilt("06") };
-const slack: SlackAdapter = { sendDm: () => notYetBuilt("05") };
+// ---- Slack Web API with the bot token ----
+
+const SLACK_MAX_RETRIES = 3;
+
+/** Calls a Slack Web API method, waiting out 429 rate limits, and throws on `ok: false`. */
+async function slackApi<T>(method: string, body: Record<string, unknown>, attempt = 0): Promise<T> {
+  const response = await fetch(`https://slack.com/api/${method}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${requireEnv("SLACK_BOT_TOKEN")}`, "content-type": "application/json; charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 429 && attempt < SLACK_MAX_RETRIES) {
+    const waitSeconds = Number(response.headers.get("retry-after") ?? "1");
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+    return slackApi(method, body, attempt + 1);
+  }
+  const payload = (await response.json()) as { ok: boolean; error?: string } & T;
+  if (!payload.ok) throw new Error(`Slack ${method} failed: ${payload.error ?? response.status}`);
+  return payload;
+}
+
+const slack: SlackAdapter = {
+  async listUsers() {
+    const users: SlackUser[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await slackApi<{
+        members: { id: string; deleted?: boolean; is_bot?: boolean; profile?: { email?: string } }[];
+        response_metadata?: { next_cursor?: string };
+      }>("users.list", { limit: 200, ...(cursor ? { cursor } : {}) });
+      for (const member of page.members) {
+        users.push({ id: member.id, email: member.profile?.email ?? null, deleted: member.deleted === true, isBot: member.is_bot === true || member.id === "USLACKBOT" });
+      }
+      cursor = page.response_metadata?.next_cursor || undefined;
+    } while (cursor);
+    return users;
+  },
+
+  async sendDm(slackUserId, message) {
+    const { channel } = await slackApi<{ channel: { id: string } }>("conversations.open", { users: slackUserId });
+    await slackApi("chat.postMessage", { channel: channel.id, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
+  },
+};
 const llm: LlmAdapter = { extract: () => notYetBuilt("09") };
 
 export const realAdapters: Adapters = { googleSignIn, calendar, recall, slack, llm };

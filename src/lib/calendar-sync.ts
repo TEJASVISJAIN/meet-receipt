@@ -2,8 +2,9 @@ import { and, eq, notInArray } from "drizzle-orm";
 import { adapters } from "@/adapters";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { db } from "@/db/client";
-import { meeting, meetingAttendee, person, rateBand, series } from "@/db/schema";
+import { meeting, meetingAttendee, orgSettings, person, rateBand, series } from "@/db/schema";
 import { classify, eventKey, type KnownPerson } from "./classify";
+import { sendPreMeetingAlerts } from "./pre-meeting-alerts";
 import { rateFor } from "./rates";
 import { isWorkspaceEmail } from "./roster";
 import { getSettings } from "./settings";
@@ -20,6 +21,7 @@ export interface SyncResult {
   meetingsUpserted: number;
   peopleDiscovered: number;
   seriesRulesRead: number;
+  alertsSent: number;
   errors: { email: string; message: string }[];
 }
 
@@ -28,8 +30,9 @@ export interface SyncResult {
  * and stores each occurrence with its classification and scheduled cost. Safe to re-run.
  */
 export async function syncCalendars(now = new Date()): Promise<SyncResult> {
-  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, errors: [] };
+  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, alertsSent: 0, errors: [] };
   result.peopleDiscovered += await ensureFoundersOnRoster();
+  const { calendarFirstSyncedAt } = await getSettings();
 
   const calendars = (await db.select().from(person).where(eq(person.active, true))).filter((row) => isWorkspaceEmail(row.email));
   const events = new Map<string, GoogleCalendarEvent>();
@@ -60,10 +63,22 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   result.peopleDiscovered += await discoverWorkspacePeople([...events.values()]);
 
   const pricing = await loadPricing();
+  const createdOrGrew: number[] = [];
   for (const [key, event] of events) {
-    if (await upsertMeeting(key, event, pricing, now)) result.meetingsUpserted += 1;
+    const change = await upsertMeeting(key, event, pricing, now);
+    if (!change) continue;
+    result.meetingsUpserted += 1;
+    if (change.created || change.grew) createdOrGrew.push(change.meetingId);
   }
   result.seriesRulesRead = await refreshSeries(events, seenOn, now);
+
+  if (calendarFirstSyncedAt) {
+    const alerts = await sendPreMeetingAlerts(createdOrGrew, now);
+    result.alertsSent = alerts.sent;
+    result.errors.push(...alerts.errors);
+  } else if (result.calendarsPolled > 0) {
+    await db.update(orgSettings).set({ calendarFirstSyncedAt: now }).where(eq(orgSettings.id, 1));
+  }
   return result;
 }
 
@@ -160,13 +175,20 @@ function roundCents(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-async function upsertMeeting(key: string, event: GoogleCalendarEvent, pricing: Pricing, now: Date): Promise<boolean> {
+interface MeetingChange {
+  meetingId: number;
+  created: boolean;
+  /** More internal people are charged than before. */
+  grew: boolean;
+}
+
+async function upsertMeeting(key: string, event: GoogleCalendarEvent, pricing: Pricing, now: Date): Promise<MeetingChange | null> {
   if (event.status === "cancelled") {
     await db.update(meeting).set({ cancelled: true, botEligible: false, updatedAt: now }).where(eq(meeting.eventKey, key));
-    return false;
+    return null;
   }
   // All-day events are not meetings.
-  if (!event.start?.dateTime || !event.end?.dateTime) return false;
+  if (!event.start?.dateTime || !event.end?.dateTime) return null;
 
   const start = new Date(event.start.dateTime);
   const end = new Date(event.end.dateTime);
@@ -239,7 +261,7 @@ async function upsertMeeting(key: string, event: GoogleCalendarEvent, pricing: P
         .values({ meetingId: stored.id, ...line })
         .onConflictDoUpdate({ target: [meetingAttendee.meetingId, meetingAttendee.email], set: line });
     }
-    return true;
+    return { meetingId: stored.id, created: !existing, grew: existing !== undefined && charged.length > existing.attendeeCount };
   });
 }
 

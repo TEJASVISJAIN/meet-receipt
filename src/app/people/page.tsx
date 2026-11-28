@@ -22,6 +22,9 @@ async function People({ searchParams }: { searchParams: PageProps<"/people">["se
   const [bands, roster, settings, { saved, error }] = await Promise.all([listRateBands(), listRoster(), getSettings(), searchParams]);
   const median = medianRate(bands.map((band) => band.hourlyRate));
   const unassigned = roster.filter((entry) => entry.active && entry.isInternal && entry.estimated).length;
+  const notInSlack = roster.filter((entry) => entry.active && entry.isInternal && !entry.slackLinked).length;
+  // Before Slack is connected nobody is linked; only flag gaps once matching has started.
+  const slackConnected = roster.some((entry) => entry.slackLinked);
 
   return (
     <>
@@ -70,6 +73,9 @@ async function People({ searchParams }: { searchParams: PageProps<"/people">["se
       <section className="card">
         <h2>People</h2>
         {unassigned > 0 && <p className="notice">{unassigned} {unassigned === 1 ? "person needs" : "people need"} a band. Their costs are estimated until assigned.</p>}
+        {slackConnected && notInSlack > 0 && (
+          <p className="notice">{notInSlack} {notInSlack === 1 ? "person isn't" : "people aren't"} matched to a Slack account by email, so they won&rsquo;t get receipts or alerts.</p>
+        )}
         {roster.length === 0 && <p className="muted">No one yet. Calendar import (coming next) adds everyone on your domain automatically. You can also add people here.</p>}
         {roster.length > 0 && (
           <div className="scroll">
@@ -84,7 +90,7 @@ async function People({ searchParams }: { searchParams: PageProps<"/people">["se
                   return (
                     <tr key={entry.id} className={entry.active ? undefined : "inactive"}>
                       <td><input form={formId} name="name" defaultValue={entry.name} required aria-label="Name" /></td>
-                      <td className="mono">{entry.email}</td>
+                      <td className="mono">{entry.email}{slackConnected && entry.isInternal && !entry.slackLinked && <span className="tag" title="No Slack account with this email">not in Slack</span>}</td>
                       <td><input form={formId} name="aliases" defaultValue={entry.aliases.join(", ")} placeholder="e.g. Rohan's iPhone" aria-label="Aliases" /></td>
                       <td>
                         <select form={formId} name="rateBandId" defaultValue={entry.rateBandId ?? ""} aria-label="Band">

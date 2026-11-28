@@ -1,4 +1,4 @@
-import type { Adapters, GoogleCalendarEvent, SlackMessage } from "./types";
+import type { Adapters, GoogleCalendarEvent, SlackMessage, SlackUser } from "./types";
 import { setAdapters } from "./index";
 
 /** In-memory stand-ins for every external service. Tests read and steer them through `fakes`. */
@@ -57,7 +57,17 @@ class FakeRecall {
 }
 
 class FakeSlack {
+  users: SlackUser[] = [];
   sentDms: { slackUserId: string; message: SlackMessage }[] = [];
+
+  addUser(id: string, email: string | null, extra: Partial<SlackUser> = {}) {
+    this.users.push({ id, email, deleted: false, isBot: false, ...extra });
+  }
+
+  async listUsers() {
+    return this.users;
+  }
+
   async sendDm(slackUserId: string, message: SlackMessage) {
     this.sentDms.push({ slackUserId, message });
   }
