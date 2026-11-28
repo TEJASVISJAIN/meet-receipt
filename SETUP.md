@@ -1,0 +1,119 @@
+# Setup checklist
+
+Every console step Meet Receipt needs, in the order you'll want them. The steps are independent, so you can do them in parallel while the code is built. Each one says which environment variables it produces and how to check them.
+
+Put every variable in `.env.local` for local development, and in **Vercel → Project → Settings → Environment Variables** for Preview and Production. `.env.example` lists them all.
+
+| # | Step | Variables | Needed from slice |
+|---|---|---|---|
+| 1 | App basics | `APP_URL`, `SESSION_SECRET`, `FOUNDER_EMAILS`, `CRON_SECRET` | 01 |
+| 2 | Google OAuth client (founder sign-in) | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | 01 |
+| 3 | Vercel project and Postgres | `DATABASE_URL` | 01 |
+| 4 | Google service account with domain-wide delegation | `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_WORKSPACE_DOMAIN` | 03 |
+| 5 | Slack app | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | 05 |
+| 6 | Recall.ai | `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_WEBHOOK_SECRET` | 06 |
+| 7 | Anthropic | `ANTHROPIC_API_KEY` | 09 |
+
+---
+
+## 1. App basics
+
+- `APP_URL`: where the app is served, with no trailing slash. Locally `http://localhost:3000`; on Vercel, the production domain.
+- `SESSION_SECRET`: signs founder session cookies. Generate one with `openssl rand -hex 32`. Use a different value per environment. Rotating it signs everyone out.
+- `FOUNDER_EMAILS`: comma-separated Google emails. It seeds the founder allowlist **only the first time** settings are created. After that, the allowlist is edited on the Settings page.
+- `CRON_SECRET`: Vercel sends it as a bearer token on cron calls. Generate it with `openssl rand -hex 32`.
+
+**Verify:** `pnpm dev`, open `http://localhost:3000/api/health` and you should see `{"ok":true,"database":"ok"}` (needs step 3 or a local Postgres).
+
+## 2. Google OAuth client (founder sign-in)
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create a project named `meet-receipt` (or reuse one).
+2. **APIs & Services → OAuth consent screen**: user type **Internal**, so only your Workspace can sign in and Google verification isn't needed. App name "Meet Receipt". Scopes: `openid`, `email`.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**.
+4. Authorized redirect URIs: `http://localhost:3000/api/auth/callback`, plus `https://<your-vercel-domain>/api/auth/callback` once step 3 exists. Preview deployments get new URLs each time, so add a stable preview alias if you want to sign in on previews.
+5. Copy the client ID into `GOOGLE_OAUTH_CLIENT_ID` and the secret into `GOOGLE_OAUTH_CLIENT_SECRET`.
+
+**Verify:** open `/login` and click **Sign in with Google**. An allowlisted account lands on Settings. Any other account comes back with "not on the founder allowlist".
+
+## 3. Vercel project and Postgres
+
+1. `vercel link` in the repo root, or import the GitHub repo at vercel.com/new. Framework: Next.js. No build settings to change.
+2. **Storage → Create database → Neon (Postgres)** from the Marketplace, connected to the project. That sets `DATABASE_URL` for every environment.
+3. Run migrations against it: `vercel env pull .env.production.local`, then `DATABASE_URL=<that url> pnpm db:migrate`.
+4. Add the variables from steps 1 and 2 to Preview and Production.
+
+**Verify:** `https://<deployment>/api/health` returns `{"ok":true,"database":"ok"}`. `/api/dev/simulate` returns 404 in production.
+
+## 4. Google service account with domain-wide delegation (calendar reading)
+
+Domain-wide delegation lets the app read every internal calendar without each person connecting their account. It is **read-only** and limited to calendars.
+
+1. In the same Cloud project: **APIs & Services → Library → Google Calendar API → Enable**.
+2. **IAM & Admin → Service accounts → Create**, named `meet-receipt-calendar`. It needs no project roles.
+3. Open it, go to **Keys → Add key → JSON**, and download the file. Base64-encode it on one line (`base64 -i key.json | tr -d '\n'`) and store the result in `GOOGLE_SERVICE_ACCOUNT_KEY`. Then delete the downloaded file.
+4. Copy the service account's **Unique ID** (a number, also called the OAuth client ID).
+5. As a **Workspace super admin**, go to [admin.google.com](https://admin.google.com) → **Security → Access and data control → API controls → Manage domain-wide delegation → Add new**. Client ID: the number from step 4. Scope: exactly `https://www.googleapis.com/auth/calendar.readonly`.
+6. `GOOGLE_WORKSPACE_DOMAIN`: your primary domain, e.g. `acme.com`. Everyone on it counts as internal.
+
+**Verify:** delegation can take a few minutes to start working. Slice 03 adds `pnpm verify:calendar you@acme.com`, which lists your next five events through the service account.
+
+> This credential can read every calendar in the company. Store it only in Vercel encrypted env and `.env.local` (gitignored), never in the repo or chat.
+
+## 5. Slack app
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App → From scratch**, name it "Meet Receipt", and pick your workspace.
+2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `im:write`, `users:read`, `users:read.email`. Nothing else.
+3. **Interactivity & Shortcuts**: on. Request URL `https://<your-domain>/api/slack/interactivity`. This handles poll buttons and the digest threshold control.
+4. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-…`) into `SLACK_BOT_TOKEN`.
+5. **Basic Information → Signing Secret** goes into `SLACK_SIGNING_SECRET`.
+
+**Verify:**
+```sh
+curl -s -H "Authorization: Bearer $SLACK_BOT_TOKEN" https://slack.com/api/auth.test
+# → "ok": true and the workspace name
+```
+
+## 6. Recall.ai (meeting bot)
+
+1. Sign up at [recall.ai](https://www.recall.ai/) in the **us-west-2** region. Pay-as-you-go: $0.50 per recording hour + $0.15 per hour for transcription, 5 free hours, no sandbox.
+2. **API Keys → Create** and copy it into `RECALL_API_KEY`. Set `RECALL_REGION=us-west-2`.
+3. **Webhooks → Add endpoint**: `https://<your-domain>/api/recall/webhook`, subscribed to bot status change events. Copy its signing secret into `RECALL_WEBHOOK_SECRET`.
+4. New accounts keep recordings **forever** by default. The app sets a 7-day retention on every bot it creates, but also check the account-level retention setting in the dashboard.
+5. Request the participant-email feature flag from Recall support if you want exact matching. Without it, the app matches display names to the roster.
+
+**Verify:**
+```sh
+curl -s -H "Authorization: Token $RECALL_API_KEY" https://us-west-2.recall.ai/api/v1/bot/ | head -c 200
+# → a JSON list (empty is fine), not a 401
+```
+
+## 7. Anthropic (decision and action-item extraction)
+
+1. Go to [console.anthropic.com](https://console.anthropic.com/) → **API Keys → Create key**, then copy it into `ANTHROPIC_API_KEY`.
+2. Set a monthly spend limit under **Billing**. An hour of transcript is about 16k input tokens.
+
+**Verify:**
+```sh
+curl -s https://api.anthropic.com/v1/models -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" | head -c 200
+```
+
+---
+
+## Local development
+
+```sh
+pnpm install
+createdb meet_receipt_dev && createdb meet_receipt_test
+cp .env.example .env.local   # fill in step 1, plus step 2 to sign in
+pnpm db:migrate
+pnpm dev
+pnpm test                    # uses meet_receipt_test, all external services faked
+```
+
+Replay a captured fixture through the real routes with every external service faked (dev only):
+
+```sh
+curl -s -X POST localhost:3000/api/dev/simulate -H 'content-type: application/json' -d '{"fixture":"smoke"}'
+```
+
+Fixtures live in `fixtures/replays/*.json`.

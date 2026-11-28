@@ -2,4 +2,29 @@
 
 A meeting-cost ledger for founders: every internal meeting priced from role rate bands, a visible bot for eligible Google Meet calls, a Slack receipt with decisions, action items, speaking share and an anonymous rating, and a Monday digest with annualized run rates for recurring series.
 
-The product overview (idea, architecture, pitch deck, market check, rating) is published from `docs/` via GitHub Pages.
+## Status
+
+Built in vertical slices (see the build plan below). Done so far:
+
+- **01 Foundation**: Next.js app, Postgres with migrations, founder-only Google sign-in against an allowlist, a settings page, fake adapters for Google, Recall, Slack and the LLM, and a dev-only fixture replay route.
+
+## Run it
+
+See [SETUP.md](SETUP.md) for every credential and console step. Short version:
+
+```sh
+pnpm install
+createdb meet_receipt_dev && createdb meet_receipt_test
+cp .env.example .env.local   # fill in at least APP_URL, SESSION_SECRET, FOUNDER_EMAILS
+pnpm db:migrate && pnpm dev
+pnpm test
+```
+
+## Layout
+
+- `src/app`: pages and route handlers. Inbound routes (webhooks, crons, Slack interactivity) are the test seam.
+- `src/adapters`: the only code that talks to Google, Recall, Slack or Anthropic. `fakes.ts` replaces all of them in tests and replays.
+- `src/db`: Drizzle schema and client. Migrations live in `drizzle/`.
+- `fixtures/replays`: captured request sequences for `POST /api/dev/simulate`.
+- `tests`: drive the app through its routes against a real Postgres with faked external services.
+- `docs/`: the product overview, published via GitHub Pages.

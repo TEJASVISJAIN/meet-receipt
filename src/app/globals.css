@@ -1,0 +1,68 @@
+:root {
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  --text: #1c1c1a;
+  --muted: #6b6b66;
+  --border: #e3e2dc;
+  --accent: #1f5f4a;
+  --accent-text: #ffffff;
+  --error: #a23b2a;
+  --error-bg: #fbeeea;
+  --ok-bg: #e9f3ee;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514;
+    --surface: #1d1d1b;
+    --text: #ecebe6;
+    --muted: #9b9a93;
+    --border: #33322e;
+    --accent: #6cc4a1;
+    --accent-text: #0f1f19;
+    --error: #f0a493;
+    --error-bg: #3a201a;
+    --ok-bg: #1b2e26;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+main.narrow { max-width: 420px; padding-top: 15vh; }
+
+h1 { font-size: 1.75rem; margin: 0 0 16px; letter-spacing: -0.01em; }
+.eyebrow { font-family: var(--font-geist-mono), monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; }
+.muted { color: var(--muted); }
+
+.topbar { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+
+.notice { padding: 10px 14px; border-radius: 8px; background: var(--ok-bg); margin: 0 0 16px; }
+.notice.error { background: var(--error-bg); color: var(--error); }
+
+.button {
+  display: inline-block; padding: 10px 18px; border-radius: 8px; border: 0;
+  background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
+.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+
+.settings fieldset { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+.settings legend { font-weight: 600; padding: 0 6px; }
+.settings label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 0.95rem; }
+.settings label:last-child { margin-bottom: 0; }
+.settings small { color: var(--muted); }
+.settings input, .settings select, .settings textarea {
+  font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); width: 100%;
+}
+.settings .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.settings .row label { margin-bottom: 0; }

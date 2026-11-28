@@ -1,0 +1,13 @@
+import type { NextRequest } from "next/server";
+import * as health from "@/app/api/health/route";
+
+type Handler = (request: NextRequest) => Promise<Response> | Response;
+type RouteModule = Partial<Record<"GET" | "POST" | "PUT" | "DELETE", Handler>>;
+
+/**
+ * Routes the outside world calls (webhooks, crons, Slack interactivity) that a replay
+ * fixture may target. Each slice registers its inbound routes here.
+ */
+export const replayableRoutes: Record<string, RouteModule> = {
+  "/api/health": health,
+};
