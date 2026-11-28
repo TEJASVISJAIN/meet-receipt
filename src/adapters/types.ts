@@ -10,15 +10,42 @@ export interface GoogleSignInAdapter {
   exchange(code: string, codeVerifier: string): Promise<{ email: string; emailVerified: boolean }>;
 }
 
-export interface CalendarEvent {
+/**
+ * The subset of a Google Calendar API v3 Event resource the app reads, kept in Google's own
+ * shape so captured API responses can be replayed as fixtures unchanged.
+ * https://developers.google.com/calendar/api/v3/reference/events
+ */
+export interface GoogleCalendarEvent {
+  id: string;
   iCalUID: string;
-  summary: string;
-  start: string;
-  end: string;
+  status?: "confirmed" | "tentative" | "cancelled";
+  summary?: string;
+  description?: string;
+  location?: string;
+  visibility?: "default" | "public" | "private" | "confidential";
+  start: { dateTime?: string; date?: string; timeZone?: string };
+  end: { dateTime?: string; date?: string; timeZone?: string };
+  recurringEventId?: string;
+  originalStartTime?: { dateTime?: string; date?: string };
+  organizer?: { email?: string; displayName?: string; self?: boolean };
+  attendees?: {
+    email?: string;
+    displayName?: string;
+    responseStatus?: "needsAction" | "declined" | "tentative" | "accepted";
+    organizer?: boolean;
+    resource?: boolean;
+    self?: boolean;
+  }[];
+  hangoutLink?: string;
+  conferenceData?: {
+    conferenceSolution?: { key?: { type?: string } };
+    entryPoints?: { entryPointType?: string; uri?: string }[];
+  };
 }
 
 export interface CalendarAdapter {
-  listEvents(userEmail: string, range: { timeMin: string; timeMax: string }): Promise<CalendarEvent[]>;
+  /** Expanded instances (singleEvents=true), including cancelled ones, for one user's primary calendar. */
+  listEvents(userEmail: string, range: { timeMin: string; timeMax: string }): Promise<GoogleCalendarEvent[]>;
 }
 
 export interface RecallAdapter {

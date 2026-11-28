@@ -7,9 +7,10 @@ const BASE = "http://localhost:3000";
 
 type Handler = (request: NextRequest) => Promise<Response> | Response;
 
-export function request(path: string, init: { method?: string; cookie?: string; body?: unknown; form?: Record<string, string> } = {}) {
+export function request(path: string, init: { method?: string; cookie?: string; bearer?: string; body?: unknown; form?: Record<string, string> } = {}) {
   const headers = new Headers();
   if (init.cookie) headers.set("cookie", init.cookie);
+  if (init.bearer) headers.set("authorization", `Bearer ${init.bearer}`);
   let body: BodyInit | undefined;
   if (init.form) {
     body = new URLSearchParams(init.form);

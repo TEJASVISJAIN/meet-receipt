@@ -1,4 +1,4 @@
-import { boolean, integer, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, numeric, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 
 /** Single-tenant: exactly one row, id = 1. */
 export const orgSettings = pgTable("org_settings", {
@@ -33,4 +33,59 @@ export const person = pgTable("person", {
   /** Always true for Workspace-domain emails; true for contractors the founder marks internal. */
   isInternal: boolean("is_internal").notNull().default(true),
   slackUserId: text("slack_user_id"),
+  /** Last successful calendar poll; null means the 90-day backfill has not run for this person. */
+  calendarSyncedAt: timestamp("calendar_synced_at", { withTimezone: true }),
 });
+
+/**
+ * One occurrence of a calendar event. Recurring instances share an iCalUID, so the key is
+ * iCalUID plus the instance's original start time.
+ */
+export const meeting = pgTable(
+  "meeting",
+  {
+    id: serial("id").primaryKey(),
+    eventKey: text("event_key").notNull().unique(),
+    iCalUID: text("ical_uid").notNull(),
+    /** Google's recurringEventId; null for one-off meetings. */
+    seriesId: text("series_id"),
+    title: text("title").notNull(),
+    organizerEmail: text("organizer_email"),
+    scheduledStart: timestamp("scheduled_start", { withTimezone: true }).notNull(),
+    scheduledEnd: timestamp("scheduled_end", { withTimezone: true }).notNull(),
+    meetUrl: text("meet_url"),
+    platform: text("platform", { enum: ["meet", "zoom", "other", "none"] }).notNull(),
+    isPrivate: boolean("is_private").notNull().default(false),
+    isExternal: boolean("is_external").notNull().default(false),
+    isPriced: boolean("is_priced").notNull().default(false),
+    botEligible: boolean("bot_eligible").notNull().default(false),
+    optedOut: boolean("opted_out").notNull().default(false),
+    seriesOptedOut: boolean("series_opted_out").notNull().default(false),
+    cancelled: boolean("cancelled").notNull().default(false),
+    /** False until a bot measures real attendance; calendar-only costs are "scheduled, not observed". */
+    observed: boolean("observed").notNull().default(false),
+    costScheduled: numeric("cost_scheduled", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    isEstimated: boolean("is_estimated").notNull().default(false),
+    attendeeCount: integer("attendee_count").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("meeting_start_idx").on(table.scheduledStart), index("meeting_series_idx").on(table.seriesId)],
+);
+
+export const meetingAttendee = pgTable(
+  "meeting_attendee",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    personId: integer("person_id").references(() => person.id, { onDelete: "set null" }),
+    rsvp: text("rsvp").notNull(),
+    isInternal: boolean("is_internal").notNull(),
+    scheduledMinutes: integer("scheduled_minutes").notNull().default(0),
+    /** Hourly rate including the loaded multiplier, frozen when the row was priced. */
+    rateSnapshot: numeric("rate_snapshot", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
+    costScheduled: numeric("cost_scheduled", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    isEstimated: boolean("is_estimated").notNull().default(false),
+  },
+  (table) => [unique("meeting_attendee_unique").on(table.meetingId, table.email)],
+);

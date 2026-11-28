@@ -42,7 +42,9 @@ Put every variable in `.env.local` for local development, and in **Vercel → Pr
 3. Run migrations against it: `vercel env pull .env.production.local`, then `DATABASE_URL=<that url> pnpm db:migrate`.
 4. Add the variables from steps 1 and 2 to Preview and Production.
 
-**Verify:** `https://<deployment>/api/health` returns `{"ok":true,"database":"ok"}`. `/api/dev/simulate` returns 404 in production.
+5. Crons are declared in `vercel.json`. The calendar sync runs every 15 minutes, which needs the **Pro** plan; Hobby allows only one run a day. Vercel sends `CRON_SECRET` as a bearer token automatically.
+
+**Verify:** `https://<deployment>/api/health` returns `{"ok":true,"database":"ok"}`. `/api/dev/simulate` returns 404 in production. Under **Settings → Cron Jobs**, `/api/cron/calendar` is listed. Use **Run** there to trigger the first import instead of waiting.
 
 ## 4. Google service account with domain-wide delegation (calendar reading)
 
@@ -55,7 +57,9 @@ Domain-wide delegation lets the app read every internal calendar without each pe
 5. As a **Workspace super admin**, go to [admin.google.com](https://admin.google.com) → **Security → Access and data control → API controls → Manage domain-wide delegation → Add new**. Client ID: the number from step 4. Scope: exactly `https://www.googleapis.com/auth/calendar.readonly`.
 6. `GOOGLE_WORKSPACE_DOMAIN`: your primary domain, e.g. `acme.com`. Everyone on it counts as internal.
 
-**Verify:** delegation can take a few minutes to start working. Slice 03 adds `pnpm verify:calendar you@acme.com`, which lists your next five events through the service account.
+**Verify:** delegation can take a few minutes to start working. Then run `pnpm verify:calendar you@acme.com` with the variables in `.env.local`. It lists your next five events through the service account.
+
+After that, the calendar cron (`/api/cron/calendar`) imports the last 90 days for each person the first time it sees them, then re-checks the last 2 days and next 14 days on every run. New colleagues on your domain join the roster automatically, with no band, the first time they show up as an attendee. Their calendars are polled from the next run on. The founders on the allowlist are the starting point.
 
 > This credential can read every calendar in the company. Store it only in Vercel encrypted env and `.env.local` (gitignored), never in the repo or chat.
 
@@ -108,6 +112,12 @@ cp .env.example .env.local   # fill in step 1, plus step 2 to sign in
 pnpm db:migrate
 pnpm dev
 pnpm test                    # uses meet_receipt_test, all external services faked
+```
+
+See the app with realistic data before Google is connected. This fills the local database with 12 weeks of demo meetings by running the real sync against a fake calendar (local databases only):
+
+```sh
+pnpm seed:demo
 ```
 
 Replay a captured fixture through the real routes with every external service faked (dev only):

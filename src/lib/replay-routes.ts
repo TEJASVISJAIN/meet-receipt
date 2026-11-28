@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import * as calendarCron from "@/app/api/cron/calendar/route";
 import * as health from "@/app/api/health/route";
 
 type Handler = (request: NextRequest) => Promise<Response> | Response;
@@ -10,4 +11,5 @@ type RouteModule = Partial<Record<"GET" | "POST" | "PUT" | "DELETE", Handler>>;
  */
 export const replayableRoutes: Record<string, RouteModule> = {
   "/api/health": health,
+  "/api/cron/calendar": calendarCron,
 };

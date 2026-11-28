@@ -1,4 +1,5 @@
 const LINKS = [
+  { href: "/meetings", label: "Meetings" },
   { href: "/people", label: "People & rates" },
   { href: "/settings", label: "Settings" },
 ];

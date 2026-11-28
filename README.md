@@ -8,6 +8,7 @@ Built in vertical slices (see the build plan below). Done so far:
 
 - **01 Foundation**: Next.js app, Postgres with migrations, founder-only Google sign-in against an allowlist, a settings page, fake adapters for Google, Recall, Slack and the LLM, and a dev-only fixture replay route.
 - **02 Roster and rate bands**: People & rates page. Hourly rate bands (no salaries), Workspace-domain people internal automatically, contractors markable internal, inactive flag, and the single pricing rule: band rate × loaded multiplier, or the median band rate flagged "estimated" when unassigned.
+- **03 Calendar ingestion**: a cron reads every internal calendar through a service account with domain-wide delegation (read-only), stores each meeting once, classifies it (priced, external, private, platform, bot-eligible) and prices it with rates frozen once it ends. 90-day backfill on first sync. The Meetings list is sortable by cost or date and filterable by person. `pnpm seed:demo` fills a local database with demo meetings.
 
 ## Run it
 

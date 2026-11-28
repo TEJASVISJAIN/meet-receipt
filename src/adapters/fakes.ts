@@ -1,4 +1,4 @@
-import type { Adapters, CalendarEvent, SlackMessage } from "./types";
+import type { Adapters, GoogleCalendarEvent, SlackMessage } from "./types";
 import { setAdapters } from "./index";
 
 /** In-memory stand-ins for every external service. Tests read and steer them through `fakes`. */
@@ -16,9 +16,24 @@ class FakeGoogleSignIn {
 }
 
 class FakeCalendar {
-  eventsByUser = new Map<string, CalendarEvent[]>();
-  async listEvents(userEmail: string) {
-    return this.eventsByUser.get(userEmail) ?? [];
+  eventsByUser = new Map<string, GoogleCalendarEvent[]>();
+  calls: { userEmail: string; timeMin: string; timeMax: string }[] = [];
+
+  /** Puts the event on each listed user's calendar, the way Google shows a shared invite. */
+  addEvent(event: GoogleCalendarEvent, onCalendarsOf: string[]) {
+    for (const email of onCalendarsOf) {
+      const events = (this.eventsByUser.get(email) ?? []).filter((existing) => existing.id !== event.id);
+      this.eventsByUser.set(email, [...events, event]);
+    }
+  }
+
+  async listEvents(userEmail: string, range: { timeMin: string; timeMax: string }) {
+    this.calls.push({ userEmail, ...range });
+    const [from, to] = [Date.parse(range.timeMin), Date.parse(range.timeMax)];
+    return (this.eventsByUser.get(userEmail) ?? []).filter((event) => {
+      const start = Date.parse(event.start.dateTime ?? event.start.date ?? "");
+      return start >= from && start < to;
+    });
   }
 }
 
