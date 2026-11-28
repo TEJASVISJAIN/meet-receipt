@@ -1,0 +1,4 @@
+{
+  "description": "Checks the replay harness itself: one request to the health route.",
+  "steps": [{ "method": "GET", "path": "/api/health" }]
+}

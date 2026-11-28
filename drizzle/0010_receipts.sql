@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "alert_receipt_once_idx" ON "alert" USING btree ("meeting_id","type","recipient_email") WHERE "alert"."type" in ('receipt_attendee', 'receipt_organizer', 'founder_cost_alert');
