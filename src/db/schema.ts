@@ -60,10 +60,15 @@ export const meeting = pgTable(
     isPrivate: boolean("is_private").notNull().default(false),
     isExternal: boolean("is_external").notNull().default(false),
     isPriced: boolean("is_priced").notNull().default(false),
+    /** The PRD's bot rules (3+ internal, no external, not private, Meet) before opt-outs. */
+    botRulesMet: boolean("bot_rules_met").notNull().default(false),
     botEligible: boolean("bot_eligible").notNull().default(false),
     optedOut: boolean("opted_out").notNull().default(false),
     seriesOptedOut: boolean("series_opted_out").notNull().default(false),
     cancelled: boolean("cancelled").notNull().default(false),
+    /** Minutes into the recording when someone removed the bot; null if it was not removed. */
+    botKickedAtMinute: integer("bot_kicked_at_minute"),
+    botNotAdmitted: boolean("bot_not_admitted").notNull().default(false),
     /** False until a bot measures real attendance; calendar-only costs are "scheduled, not observed". */
     observed: boolean("observed").notNull().default(false),
     costScheduled: numeric("cost_scheduled", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
@@ -102,6 +107,8 @@ export const series = pgTable("series", {
   ruleError: text("rule_error"),
   /** The calendar the series was last seen on, used to read its master event. */
   seenOnCalendarOf: text("seen_on_calendar_of").notNull(),
+  /** Excluded from recording: no bot for any current or future instance. */
+  optedOut: boolean("opted_out").notNull().default(false),
 });
 
 /** Every message the app sends about a meeting, so nobody is told the same thing twice. */
@@ -112,7 +119,7 @@ export const alert = pgTable(
     meetingId: integer("meeting_id").references(() => meeting.id, { onDelete: "set null" }),
     /** Set for recurring meetings: alerts dedupe per series, not per occurrence. */
     seriesId: text("series_id"),
-    type: text("type", { enum: ["pre_meeting_threshold"] }).notNull(),
+    type: text("type", { enum: ["pre_meeting_threshold", "bot_admit_nudge"] }).notNull(),
     recipientEmail: text("recipient_email").notNull(),
     slackUserId: text("slack_user_id").notNull(),
     /** The meeting cost the alert reported, used to re-alert only when it grows. */
@@ -121,3 +128,31 @@ export const alert = pgTable(
   },
   (table) => [index("alert_lookup_idx").on(table.type, table.recipientEmail)],
 );
+
+export const BOT_STATUSES = ["scheduled", "joining", "waiting_room", "in_call", "call_ended", "done", "fatal", "cancelled"] as const;
+export type BotStatus = (typeof BOT_STATUSES)[number];
+
+/** One Recall bot for one meeting. A rescheduled meeting gets a new row; the old one is cancelled. */
+export const bot = pgTable(
+  "bot",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+    recallBotId: text("recall_bot_id").notNull().unique(),
+    status: text("status", { enum: BOT_STATUSES }).notNull().default("scheduled"),
+    meetingUrl: text("meeting_url").notNull(),
+    joinAt: timestamp("join_at", { withTimezone: true }).notNull(),
+    admittedAt: timestamp("admitted_at", { withTimezone: true }),
+    callEndedAt: timestamp("call_ended_at", { withTimezone: true }),
+    endSubCode: text("end_sub_code"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("bot_meeting_idx").on(table.meetingId)],
+);
+
+/** Recall webhook message ids already handled, so retries and duplicates are no-ops. */
+export const recallWebhookEvent = pgTable("recall_webhook_event", {
+  id: text("id").primaryKey(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+});

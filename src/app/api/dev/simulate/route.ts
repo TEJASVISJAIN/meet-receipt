@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
@@ -43,20 +44,30 @@ export async function POST(request: NextRequest) {
         steps.push({ method: step.method, path: step.path, status: 404, body: { error: "route not replayable" } });
         continue;
       }
+      const body = step.body === undefined ? undefined : JSON.stringify(step.body);
       const headers = new Headers(step.headers);
-      if (step.body !== undefined) headers.set("content-type", "application/json");
-      const response = await handler(
-        new NextRequest(new URL(step.path, request.url), {
-          method: step.method,
-          headers,
-          body: step.body === undefined ? undefined : JSON.stringify(step.body),
-        }),
-      );
+      if (body !== undefined) headers.set("content-type", "application/json");
+      authenticateAsOutsideWorld(step.path, headers, body ?? "");
+      const response = await handler(new NextRequest(new URL(step.path, request.url), { method: step.method, headers, body }));
       steps.push({ method: step.method, path: step.path, status: response.status, body: await readBody(response) });
     }
     return NextResponse.json({ fixture, steps, ...sideEffects() });
   } finally {
     setAdapters(previous);
+  }
+}
+
+/** Adds what Vercel cron and Recall would send, so replayed steps pass the same checks as real ones. */
+function authenticateAsOutsideWorld(path: string, headers: Headers, body: string) {
+  if (path.startsWith("/api/cron/") && process.env.CRON_SECRET) headers.set("authorization", `Bearer ${process.env.CRON_SECRET}`);
+  const secret = process.env.RECALL_WEBHOOK_SECRET;
+  if (path === "/api/recall/webhook" && secret?.startsWith("whsec_")) {
+    const id = `replay_${randomUUID()}`;
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(`${id}.${timestamp}.${body}`).digest("base64");
+    headers.set("webhook-id", id);
+    headers.set("webhook-timestamp", timestamp);
+    headers.set("webhook-signature", `v1,${signature}`);
   }
 }
 

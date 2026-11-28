@@ -1,0 +1,36 @@
+import { createHmac } from "node:crypto";
+import { request } from "./http";
+
+/** A Recall workspace secret: "whsec_" + base64 key. */
+export const RECALL_SECRET = `whsec_${Buffer.from("test-recall-signing-key-0123456789").toString("base64")}`;
+
+let sequence = 0;
+
+/**
+ * Builds a signed Recall bot status webhook the way Recall documents it:
+ * HMAC-SHA256 over `${id}.${timestamp}.${body}`, base64, sent as "v1,<sig>".
+ */
+export function recallWebhook(
+  event: string,
+  botId: string,
+  options: { subCode?: string | null; at?: string; id?: string; headerPrefix?: "webhook" | "svix"; secret?: string; timestamp?: number; metadata?: Record<string, string> } = {},
+) {
+  const id = options.id ?? `msg_${++sequence}`;
+  const timestamp = String(options.timestamp ?? Math.floor(Date.now() / 1000));
+  const body = JSON.stringify({
+    event,
+    data: {
+      data: { code: event.replace(/^bot\./, ""), sub_code: options.subCode ?? null, updated_at: options.at ?? new Date().toISOString() },
+      bot: { id: botId, metadata: options.metadata ?? {} },
+    },
+  });
+  const key = Buffer.from((options.secret ?? RECALL_SECRET).replace(/^whsec_/, ""), "base64");
+  const signature = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64");
+  const prefix = options.headerPrefix ?? "webhook";
+  const req = request("/api/recall/webhook", { method: "POST" });
+  return new (req.constructor as typeof Request)(req.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", [`${prefix}-id`]: id, [`${prefix}-timestamp`]: timestamp, [`${prefix}-signature`]: `v1,${signature}` },
+    body,
+  });
+}

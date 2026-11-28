@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { meeting, meetingAttendee, person } from "@/db/schema";
+import { latestBotFor } from "./bots";
 import { getSeries } from "./series";
 
 export type MeetingSort = "cost" | "date";
@@ -74,7 +75,7 @@ export async function getMeeting(id: number) {
   if (!Number.isInteger(id)) return null;
   const [row] = await db.select().from(meeting).where(eq(meeting.id, id));
   if (!row) return null;
-  const [attendees, seriesSummary] = await Promise.all([
+  const [attendees, seriesSummary, latestBot] = await Promise.all([
     db
       .select({
         email: meetingAttendee.email,
@@ -91,6 +92,7 @@ export async function getMeeting(id: number) {
       .where(eq(meetingAttendee.meetingId, id))
       .orderBy(desc(meetingAttendee.costScheduled), asc(meetingAttendee.email)),
     row.seriesId ? getSeries(row.seriesId) : null,
+    latestBotFor(id),
   ]);
   return {
     id: row.id,
@@ -104,6 +106,19 @@ export async function getMeeting(id: number) {
     external: row.isExternal,
     private: row.isPrivate,
     botEligible: row.botEligible,
+    botRulesMet: row.botRulesMet,
+    optedOut: row.optedOut,
+    seriesOptedOut: row.seriesOptedOut,
+    botKickedAtMinute: row.botKickedAtMinute,
+    botNotAdmitted: row.botNotAdmitted,
+    bot: latestBot
+      ? {
+          status: latestBot.status,
+          joinAt: latestBot.joinAt.toISOString(),
+          admittedAt: latestBot.admittedAt?.toISOString() ?? null,
+          endSubCode: latestBot.endSubCode,
+        }
+      : null,
     observed: row.observed,
     cancelled: row.cancelled,
     costScheduled: row.costScheduled,

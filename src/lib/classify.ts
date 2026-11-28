@@ -97,7 +97,13 @@ export function classify(
   };
 }
 
+/**
+ * Stable identity for one occurrence. A one-off event is its iCalUID, so moving it updates the same
+ * meeting. Recurring instances share an iCalUID, so they add the instance's original start time,
+ * which Google keeps fixed even when that one instance is rescheduled.
+ */
 export function eventKey(event: GoogleCalendarEvent): string | null {
-  const instanceStart = event.originalStartTime?.dateTime ?? event.originalStartTime?.date ?? event.start?.dateTime ?? event.start?.date;
-  return instanceStart ? `${event.iCalUID}|${new Date(instanceStart).toISOString()}` : null;
+  if (!event.iCalUID) return null;
+  const originalStart = event.originalStartTime?.dateTime ?? event.originalStartTime?.date;
+  return originalStart ? `${event.iCalUID}|${new Date(originalStart).toISOString()}` : event.iCalUID;
 }

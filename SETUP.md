@@ -83,17 +83,27 @@ Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cr
 
 ## 6. Recall.ai (meeting bot)
 
-1. Sign up at [recall.ai](https://www.recall.ai/) in the **us-west-2** region. Pay-as-you-go: $0.50 per recording hour + $0.15 per hour for transcription, 5 free hours, no sandbox.
+1. Sign up at [recall.ai](https://www.recall.ai/) in the **us-west-2** region. Pay-as-you-go: $0.50 per recording hour + $0.15 per hour for transcription, 5 free hours, no sandbox. Each bot-eligible meeting costs real money from the moment a bot joins.
 2. **API Keys → Create** and copy it into `RECALL_API_KEY`. Set `RECALL_REGION=us-west-2`.
-3. **Webhooks → Add endpoint**: `https://<your-domain>/api/recall/webhook`, subscribed to bot status change events. Copy its signing secret into `RECALL_WEBHOOK_SECRET`.
-4. New accounts keep recordings **forever** by default. The app sets a 7-day retention on every bot it creates, but also check the account-level retention setting in the dashboard.
-5. Request the participant-email feature flag from Recall support if you want exact matching. Without it, the app matches display names to the roster.
+3. **Webhooks → Add endpoint**: `https://<your-domain>/api/recall/webhook`, subscribed to bot status change events.
+4. Signing secret: on accounts created after 15 Dec 2025, create one under **Developers → API Keys & Secrets → Create Workspace Secret**. Recall only signs webhooks once a workspace secret exists. On older accounts, use the endpoint's signing secret. Either way it starts with `whsec_`; put it in `RECALL_WEBHOOK_SECRET`. Unsigned or wrongly signed webhooks get a 401.
+5. New accounts keep recordings **forever** by default. The app asks for 7-day retention on every bot it creates, but also set the account-level retention in the dashboard.
+6. Request the participant-email feature flag from Recall support if you want exact matching. Without it, the app matches display names to the roster.
 
 **Verify:**
 ```sh
 curl -s -H "Authorization: Token $RECALL_API_KEY" https://us-west-2.recall.ai/api/v1/bot/ | head -c 200
 # → a JSON list (empty is fine), not a 401
 ```
+
+**How bots behave:**
+- The calendar cron books one bot per upcoming bot-eligible meeting (3+ internal people, Google Meet, no outside guests, not private, not opted out). It joins one minute before the start under the bot name from Settings and posts the consent message from Settings in the meeting chat. Google Meet limits that message to 500 characters, and Settings enforces it.
+- Meetings created less than 10 minutes before they start get no bot, because Recall only guarantees bots booked at least 10 minutes ahead.
+- If a meeting moves, shrinks below three people, gets an outside guest, is cancelled, or is opted out on its page, the scheduled bot is cancelled. If Recall refuses (for example right before the start), the page says so, and the cron keeps retrying until the meeting starts.
+- When the bot is stuck in the waiting room, the organizer gets one Slack DM to admit it.
+- If someone removes the bot, the meeting records the minute. If it is never admitted, the meeting is marked "not admitted".
+
+**To confirm on the first real recording** (slice 15): the docs don't spell out the transcript-only request shape, so check that bots record a transcript and participant events but **no video**. The request is in `src/adapters/real.ts`.
 
 ## 7. Anthropic (decision and action-item extraction)
 

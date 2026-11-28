@@ -19,6 +19,12 @@ describe("dev simulate route", () => {
     });
   });
 
+  it("signs replayed Recall webhooks so they pass verification", async () => {
+    process.env.RECALL_WEBHOOK_SECRET = `whsec_${Buffer.from("replay-secret").toString("base64")}`;
+    const response = await simulate.POST(request("/api/dev/simulate", { method: "POST", body: { fixture: "bot-unknown" } }));
+    expect((await response.json()).steps).toEqual([expect.objectContaining({ path: "/api/recall/webhook", status: 200, body: { status: "ignored" } })]);
+  });
+
   it("returns 404 for a fixture that does not exist", async () => {
     const response = await simulate.POST(request("/api/dev/simulate", { method: "POST", body: { fixture: "../../package" } }));
     expect(response.status).toBe(404);

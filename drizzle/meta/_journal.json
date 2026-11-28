@@ -36,6 +36,13 @@
       "when": 1795898587634,
       "tag": "0004_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795899024527,
+      "tag": "0005_bots",
+      "breakpoints": true
     }
   ]
 }

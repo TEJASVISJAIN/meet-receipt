@@ -195,6 +195,16 @@ describe("syncing calendars", () => {
     expect(weekly.every((meeting) => meeting.seriesId === "weekly")).toBe(true);
   });
 
+  it("keeps one meeting when a one-off event is moved to another time", async () => {
+    const event = calendarEvent({ id: "moved", summary: "Roadmap review", startsAt: "2026-11-27T10:00:00Z", attendees: [attendee(ASHA), attendee(BEN)] });
+    fakes.calendar.addEvent(event, [ASHA]);
+    await runCron();
+    fakes.calendar.addEvent({ ...event, start: { dateTime: "2026-11-27T15:00:00Z" }, end: { dateTime: "2026-11-27T16:00:00Z" } }, [ASHA]);
+    await runCron();
+    const rows = (await listMeetings()).filter((meeting) => meeting.title === "Roadmap review");
+    expect(rows).toHaveLength(1);
+  });
+
   it("removes a meeting from the list when it is cancelled", async () => {
     const event = calendarEvent({ summary: "Offsite prep", startsAt: "2026-11-27T10:00:00Z", attendees: [attendee(ASHA), attendee(BEN)] });
     fakes.calendar.addEvent(event, [ASHA]);

@@ -3,6 +3,7 @@ import { adapters } from "@/adapters";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { db } from "@/db/client";
 import { meeting, meetingAttendee, orgSettings, person, rateBand, series } from "@/db/schema";
+import { reconcileBots } from "./bots";
 import { classify, eventKey, type KnownPerson } from "./classify";
 import { sendPreMeetingAlerts } from "./pre-meeting-alerts";
 import { rateFor } from "./rates";
@@ -22,6 +23,8 @@ export interface SyncResult {
   peopleDiscovered: number;
   seriesRulesRead: number;
   alertsSent: number;
+  botsCreated: number;
+  botsCancelled: number;
   errors: { email: string; message: string }[];
 }
 
@@ -30,7 +33,7 @@ export interface SyncResult {
  * and stores each occurrence with its classification and scheduled cost. Safe to re-run.
  */
 export async function syncCalendars(now = new Date()): Promise<SyncResult> {
-  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, alertsSent: 0, errors: [] };
+  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, alertsSent: 0, botsCreated: 0, botsCancelled: 0, errors: [] };
   result.peopleDiscovered += await ensureFoundersOnRoster();
   const { calendarFirstSyncedAt } = await getSettings();
 
@@ -79,6 +82,11 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   } else if (result.calendarsPolled > 0) {
     await db.update(orgSettings).set({ calendarFirstSyncedAt: now }).where(eq(orgSettings.id, 1));
   }
+
+  const bots = await reconcileBots(now);
+  result.botsCreated = bots.created;
+  result.botsCancelled = bots.cancelled;
+  result.errors.push(...bots.errors);
   return result;
 }
 
@@ -151,21 +159,24 @@ function nameFromEmail(email: string): string {
 
 interface Pricing {
   people: Map<string, KnownPerson & { bandRate: number | null }>;
+  optedOutSeries: Set<string>;
   allBandRates: number[];
   loadedMultiplier: number;
 }
 
 async function loadPricing(): Promise<Pricing> {
-  const [{ loadedMultiplier }, bands, rows] = await Promise.all([
+  const [{ loadedMultiplier }, bands, rows, optedOut] = await Promise.all([
     getSettings(),
     db.select({ hourlyRate: rateBand.hourlyRate }).from(rateBand),
     db
       .select({ id: person.id, email: person.email, isInternal: person.isInternal, active: person.active, bandRate: rateBand.hourlyRate })
       .from(person)
       .leftJoin(rateBand, eq(person.rateBandId, rateBand.id)),
+    db.select({ id: series.id }).from(series).where(eq(series.optedOut, true)),
   ]);
   return {
     people: new Map(rows.map((row) => [row.email, row])),
+    optedOutSeries: new Set(optedOut.map((row) => row.id)),
     allBandRates: bands.map((band) => band.hourlyRate),
     loadedMultiplier,
   };
@@ -239,7 +250,10 @@ async function upsertMeeting(key: string, event: GoogleCalendarEvent, pricing: P
       isPrivate: classification.isPrivate,
       isExternal: classification.isExternal,
       isPriced: classification.isPriced,
-      botEligible: classification.botEligibleByRules && !(existing?.optedOut || existing?.seriesOptedOut),
+      botRulesMet: classification.botEligibleByRules,
+      seriesOptedOut: event.recurringEventId ? pricing.optedOutSeries.has(event.recurringEventId) : false,
+      botEligible:
+        classification.botEligibleByRules && !existing?.optedOut && !(event.recurringEventId && pricing.optedOutSeries.has(event.recurringEventId)),
       cancelled: false,
       costScheduled: classification.isPriced ? roundCents(charged.reduce((sum, line) => sum + line.costScheduled, 0)) : 0,
       isEstimated: classification.isPriced && charged.some((line) => line.isEstimated),

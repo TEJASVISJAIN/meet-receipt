@@ -120,7 +120,49 @@ const calendar: CalendarAdapter = {
     return events;
   },
 };
-const recall: RecallAdapter = { createBot: () => notYetBuilt("06") };
+// ---- Recall.ai bots ----
+
+function recallUrl(path: string): string {
+  return `https://${process.env.RECALL_REGION || "us-west-2"}.recall.ai/api/v1/${path}`;
+}
+
+async function recallFetch(path: string, init: RequestInit): Promise<Response> {
+  return fetch(recallUrl(path), {
+    ...init,
+    headers: { authorization: `Token ${requireEnv("RECALL_API_KEY")}`, "content-type": "application/json", accept: "application/json", ...init.headers },
+  });
+}
+
+const recall: RecallAdapter = {
+  async createBot(input) {
+    // Field names follow docs.recall.ai/reference/bot_create (read 2026-11-29). Two parts are not confirmed
+    // verbatim in the docs and are checked in slice 15's real recording: the transcript provider shape, and
+    // that video_mixed_mp4: null turns video recording off.
+    const body = {
+      meeting_url: input.meetingUrl,
+      bot_name: input.botName,
+      join_at: input.joinAt,
+      metadata: input.metadata,
+      chat: { on_bot_join: { send_to: "everyone", message: input.consentMessage, pin: true } },
+      recording_config: {
+        transcript: input.recording.transcript ? { provider: { recallai_streaming: {} } } : null,
+        participant_events: input.recording.participantEvents ? {} : null,
+        video_mixed_mp4: input.recording.video ? {} : null,
+        retention: { type: "timed", hours: input.retentionHours },
+      },
+    };
+    const response = await recallFetch("bot/", { method: "POST", body: JSON.stringify(body) });
+    const payload = (await response.json().catch(() => ({}))) as { id?: string; detail?: string };
+    if (!response.ok || !payload.id) throw new Error(`Recall create bot failed: ${response.status} ${payload.detail ?? JSON.stringify(payload)}`.trim());
+    return { id: payload.id };
+  },
+
+  async deleteBot(botId) {
+    const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "DELETE" });
+    // 405: the bot already joined or is about to, and can no longer be deleted.
+    if (!response.ok && response.status !== 404) throw new Error(`Recall delete bot ${botId} failed: ${response.status}`);
+  },
+};
 // ---- Slack Web API with the bot token ----
 
 const SLACK_MAX_RETRIES = 3;

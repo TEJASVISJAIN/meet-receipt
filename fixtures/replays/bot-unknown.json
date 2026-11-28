@@ -1,0 +1,10 @@
+{
+  "description": "A signed Recall status webhook for a bot this database doesn't know: acknowledged and ignored.",
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/recall/webhook",
+      "body": { "event": "bot.joining_call", "data": { "data": { "code": "joining_call", "sub_code": null, "updated_at": "2026-12-03T08:59:30Z" }, "bot": { "id": "bot_not_in_this_db", "metadata": {} } } }
+    }
+  ]
+}

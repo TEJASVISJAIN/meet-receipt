@@ -54,7 +54,8 @@ export const settingsInput = z.object({
   digestTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM"),
   timezone: z.string().refine(isTimeZone, "Unknown timezone"),
   botName: z.string().trim().min(1).max(100),
-  consentText: z.string().trim().min(1).max(1000),
+  // Google Meet caps chat messages at 500 characters.
+  consentText: z.string().trim().min(1).max(500),
   founderAllowlist: z.union([emailList, z.array(z.email()).min(1)]),
   transcriptRetentionDays: z.coerce.number().int().min(1).max(30),
 });

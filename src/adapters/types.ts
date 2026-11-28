@@ -52,8 +52,23 @@ export interface CalendarAdapter {
   getEvent(userEmail: string, eventId: string): Promise<GoogleCalendarEvent>;
 }
 
+/** What the app asks Recall for. The adapter translates this policy into Recall's request shape. */
+export interface CreateBotInput {
+  meetingUrl: string;
+  joinAt: string;
+  botName: string;
+  /** Posted to everyone in the meeting chat when the bot joins. */
+  consentMessage: string;
+  /** Echoed back on every webhook. */
+  metadata: Record<string, string>;
+  recording: { transcript: true; participantEvents: true; video: false };
+  retentionHours: number;
+}
+
 export interface RecallAdapter {
-  createBot(input: { meetingUrl: string; joinAt: string; botName: string }): Promise<{ id: string }>;
+  createBot(input: CreateBotInput): Promise<{ id: string }>;
+  /** Cancels a scheduled bot that has not joined yet. */
+  deleteBot(botId: string): Promise<void>;
 }
 
 export interface SlackMessage {

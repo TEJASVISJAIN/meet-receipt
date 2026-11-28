@@ -1,27 +1,52 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { AppHeader } from "@/components/app-header";
+import { AppHeader, FormStatus } from "@/components/app-header";
 import { dateTimeFormat, PLATFORM_LABEL, perYearLabel, usd0, usd2 } from "@/components/format";
 import { getMeeting } from "@/lib/meetings";
 import { requireFounderPage } from "@/lib/page-session";
 import { getSettings } from "@/lib/settings";
 
+const BOT_STATUS: Record<string, string> = {
+  scheduled: "Bot scheduled to join a minute before the start",
+  joining: "Bot is joining",
+  waiting_room: "Bot is in the waiting room, waiting to be admitted",
+  in_call: "Bot is in the call, transcribing",
+  call_ended: "Call ended; processing",
+  done: "Recording finished",
+  fatal: "Bot could not join",
+  cancelled: "Scheduled bot was cancelled",
+};
+
+function recordingSummary(detail: Awaited<ReturnType<typeof getMeeting>> & object): string {
+  if (detail.botKickedAtMinute !== null) return `Recording stopped by the team at ${detail.botKickedAtMinute} minutes.`;
+  if (detail.botNotAdmitted) return "The bot was not admitted from the waiting room.";
+  const excluded = detail.optedOut ? "this meeting is excluded from recording" : detail.seriesOptedOut ? "this series is excluded from recording" : null;
+  if (excluded && detail.bot?.status === "scheduled") return `Excluded, but a bot is still scheduled because it couldn't be cancelled. Remove it from the call if it joins.`;
+  if (detail.bot && detail.bot.status !== "cancelled") return `${BOT_STATUS[detail.bot.status]}.`;
+  if (excluded) return `Not recorded: ${excluded}.`;
+  if (!detail.botRulesMet) return "Not recorded: bots join only internal Google Meet calls with three or more people, no outside guests, and not marked private.";
+  return "No bot yet. Bots are scheduled for upcoming meetings more than 10 minutes out.";
+}
+
 const RSVP: Record<string, string> = { accepted: "Accepted", declined: "Declined", tentative: "Maybe", needsAction: "No reply" };
 
-export default function MeetingDetailPage({ params }: PageProps<"/meetings/[id]">) {
+
+
+export default function MeetingDetailPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
   return (
     <main className="wide">
       <Suspense fallback={<p className="eyebrow">Meet Receipt</p>}>
-        <MeetingDetail params={params} />
+        <MeetingDetail params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function MeetingDetail({ params }: { params: PageProps<"/meetings/[id]">["params"] }) {
+async function MeetingDetail({ params, searchParams }: { params: PageProps<"/meetings/[id]">["params"]; searchParams: PageProps<"/meetings/[id]">["searchParams"] }) {
   const founder = await requireFounderPage();
   const { id } = await params;
+  const { saved, error } = await searchParams;
   const [detail, { timezone }] = await Promise.all([getMeeting(Number(id)), getSettings()]);
   if (!detail) notFound();
   const when = dateTimeFormat(timezone);
@@ -32,6 +57,7 @@ async function MeetingDetail({ params }: { params: PageProps<"/meetings/[id]">["
       <AppHeader founder={founder} current="/meetings" />
       <p className="crumbs"><Link href="/meetings">Meetings</Link> /</p>
       <h1>{detail.title}</h1>
+      <FormStatus saved={saved} error={error} />
       <p className="muted">
         {when.format(new Date(detail.scheduledStart))} · {minutes} min · {PLATFORM_LABEL[detail.platform]}
         {detail.organizerEmail && <> · organized by {detail.organizerEmail}</>}
@@ -42,6 +68,9 @@ async function MeetingDetail({ params }: { params: PageProps<"/meetings/[id]">["
         {detail.external && <span className="tag">external</span>}
         {detail.private && <span className="tag">private</span>}
         {detail.botEligible && <span className="tag accent">bot-eligible</span>}
+        {(detail.optedOut || detail.seriesOptedOut) && <span className="tag">not recorded</span>}
+        {detail.botKickedAtMinute !== null && <span className="tag">bot removed at {detail.botKickedAtMinute} min</span>}
+        {detail.botNotAdmitted && <span className="tag">bot not admitted</span>}
         {detail.cancelled && <span className="tag">cancelled</span>}
       </p>
 
@@ -55,6 +84,27 @@ async function MeetingDetail({ params }: { params: PageProps<"/meetings/[id]">["
           </div>
         )}
       </div>
+
+      <section className="card">
+        <h2>Recording</h2>
+        <p>{recordingSummary(detail)}</p>
+        {(detail.botRulesMet || detail.optedOut || detail.seriesOptedOut) && (
+          <div className="inline-add">
+            <form action={`/api/meetings/${detail.id}/opt-out`} method="post">
+              <input type="hidden" name="scope" value="meeting" />
+              <input type="hidden" name="value" value={detail.optedOut ? "off" : "on"} />
+              <button className="link">{detail.optedOut ? "Record this meeting again" : "Don’t record this meeting"}</button>
+            </form>
+            {detail.series && (
+              <form action={`/api/meetings/${detail.id}/opt-out`} method="post">
+                <input type="hidden" name="scope" value="series" />
+                <input type="hidden" name="value" value={detail.seriesOptedOut ? "off" : "on"} />
+                <button className="link">{detail.seriesOptedOut ? "Record this series again" : "Don’t record any meeting in this series"}</button>
+              </form>
+            )}
+          </div>
+        )}
+      </section>
 
       <section className="card">
         <h2>Breakdown</h2>
