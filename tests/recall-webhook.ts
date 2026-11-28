@@ -34,3 +34,24 @@ export function recallWebhook(
     body,
   });
 }
+
+import type { RecallParticipantEvent } from "@/adapters/types";
+
+let participantSequence = 100;
+const participantIds = new Map<string, number>();
+
+/**
+ * Participant events in Recall's file format. Each stretch is [displayName, joinedAt, leftAt];
+ * a name keeps the same participant id unless `newId` is set (a second device or a fresh join).
+ */
+export function participantEvents(stretches: [name: string, joined: string, left: string | null, options?: { newId?: boolean; email?: string }][], recordingStart = stretches[0]?.[1]) {
+  const events: RecallParticipantEvent[] = [];
+  for (const [name, joined, left, options] of stretches) {
+    if (options?.newId || !participantIds.has(name)) participantIds.set(name, ++participantSequence);
+    const participant = { id: participantIds.get(name)!, name, is_host: false, platform: "desktop", email: options?.email ?? null };
+    const at = (iso: string) => ({ absolute: iso, relative: (Date.parse(iso) - Date.parse(recordingStart!)) / 1000 });
+    events.push({ id: `pe_${events.length}`, action: "join", participant, timestamp: at(joined) });
+    if (left) events.push({ id: `pe_${events.length}`, action: "leave", participant, timestamp: at(left) });
+  }
+  return events.sort((a, b) => Date.parse(a.timestamp.absolute) - Date.parse(b.timestamp.absolute));
+}

@@ -1,4 +1,4 @@
-import type { Adapters, CreateBotInput, GoogleCalendarEvent, SlackMessage, SlackUser } from "./types";
+import type { Adapters, CreateBotInput, GoogleCalendarEvent, RecallParticipantEvent, SlackMessage, SlackUser } from "./types";
 import { setAdapters } from "./index";
 
 /** In-memory stand-ins for every external service. Tests read and steer them through `fakes`. */
@@ -60,6 +60,16 @@ class FakeRecall {
   async deleteBot(botId: string) {
     if (!this.createdBots.some((bot) => bot.id === botId)) throw new Error(`Recall delete ${botId} failed: 404`);
     this.deletedBots.push(botId);
+  }
+
+  participantEvents = new Map<string, RecallParticipantEvent[]>();
+  participantEventCalls: string[] = [];
+
+  async getParticipantEvents(botId: string) {
+    this.participantEventCalls.push(botId);
+    const events = this.participantEvents.get(botId);
+    if (!events) throw new Error(`Recall participant events for ${botId} not ready`);
+    return events;
   }
 
   /** Bots created and not deleted. */

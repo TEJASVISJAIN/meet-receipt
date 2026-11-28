@@ -1,4 +1,4 @@
-import { boolean, index, integer, numeric, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 
 /** Single-tenant: exactly one row, id = 1. */
 export const orgSettings = pgTable("org_settings", {
@@ -72,6 +72,10 @@ export const meeting = pgTable(
     /** False until a bot measures real attendance; calendar-only costs are "scheduled, not observed". */
     observed: boolean("observed").notNull().default(false),
     costScheduled: numeric("cost_scheduled", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    /** From observed attendance once a bot finishes; equals scheduled when the bot was kicked or not admitted. */
+    costActual: numeric("cost_actual", { precision: 12, scale: 2, mode: "number" }),
+    /** Someone in the call could not be matched to the roster, or was marked an outsider. */
+    unrecognizedParticipant: boolean("unrecognized_participant").notNull().default(false),
     isEstimated: boolean("is_estimated").notNull().default(false),
     attendeeCount: integer("attendee_count").notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -92,6 +96,8 @@ export const meetingAttendee = pgTable(
     /** Hourly rate including the loaded multiplier, frozen when the row was priced. */
     rateSnapshot: numeric("rate_snapshot", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
     costScheduled: numeric("cost_scheduled", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    actualMinutes: integer("actual_minutes"),
+    costActual: numeric("cost_actual", { precision: 12, scale: 2, mode: "number" }),
     isEstimated: boolean("is_estimated").notNull().default(false),
   },
   (table) => [unique("meeting_attendee_unique").on(table.meetingId, table.email)],
@@ -145,6 +151,9 @@ export const bot = pgTable(
     admittedAt: timestamp("admitted_at", { withTimezone: true }),
     callEndedAt: timestamp("call_ended_at", { withTimezone: true }),
     endSubCode: text("end_sub_code"),
+    /** Attendance computed from the finished recording; null until then. */
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    processingError: text("processing_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -156,3 +165,23 @@ export const recallWebhookEvent = pgTable("recall_webhook_event", {
   id: text("id").primaryKey(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
 });
+
+/**
+ * One display name seen in a recorded call, with when it was present. Kept after Recall's copy is
+ * deleted so a name can be matched later and the meeting re-priced.
+ */
+export const meetingParticipant = pgTable(
+  "meeting_participant",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+    displayName: text("display_name").notNull(),
+    email: text("email"),
+    /** Merged presence intervals as [startISO, endISO] pairs. */
+    intervals: jsonb("intervals").$type<[string, string][]>().notNull(),
+    personId: integer("person_id").references(() => person.id, { onDelete: "set null" }),
+    matchStatus: text("match_status", { enum: ["matched", "unmatched", "external"] }).notNull(),
+    matchMethod: text("match_method", { enum: ["email", "exact", "alias", "fuzzy", "manual"] }),
+  },
+  (table) => [index("meeting_participant_meeting_idx").on(table.meetingId), index("meeting_participant_status_idx").on(table.matchStatus)],
+);

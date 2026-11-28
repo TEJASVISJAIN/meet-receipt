@@ -144,6 +144,11 @@ export async function applyBotStatus(change: BotStatusEvent, now: Date): Promise
     await db.update(meeting).set({ botNotAdmitted: true }).where(eq(meeting.id, row.meetingId));
   }
   if (next === "waiting_room") await nudgeOrganizer(row.meetingId, now);
+  if (next === "done" || next === "fatal") {
+    // Best effort: a failure is recorded on the bot and retried by the calendar cron.
+    const { processFinishedBot } = await import("./attendance");
+    await processFinishedBot(row.recallBotId, now);
+  }
   return "applied";
 }
 

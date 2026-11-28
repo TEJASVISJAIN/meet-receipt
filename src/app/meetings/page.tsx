@@ -26,7 +26,7 @@ async function Meetings({ searchParams }: { searchParams: PageProps<"/meetings">
   const personEmail = typeof params.person === "string" && params.person ? params.person : undefined;
   const [rows, roster, { timezone }] = await Promise.all([listMeetings({ sort, personEmail }), listRoster(), getSettings()]);
 
-  const total = rows.reduce((sum, row) => sum + row.costScheduled, 0);
+  const total = rows.reduce((sum, row) => sum + row.cost, 0);
   const when = new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const sortLink = (value: string) => `/meetings?${new URLSearchParams({ sort: value, ...(personEmail ? { person: personEmail } : {}) })}`;
 
@@ -35,8 +35,8 @@ async function Meetings({ searchParams }: { searchParams: PageProps<"/meetings">
       <AppHeader founder={founder} current="/meetings" />
       <h1>Meetings</h1>
       <p className="muted">
-        Every calendar event with two or more internal people, priced from rate bands. Costs marked <span className="tag">scheduled</span> come
-        from the calendar, not observed attendance.
+        Every calendar event with two or more internal people, priced from rate bands. Recorded meetings use who actually attended; costs marked{" "}
+        <span className="tag">scheduled</span> come from the calendar invite.
       </p>
 
       <form className="filters" method="get" action="/meetings">
@@ -76,7 +76,7 @@ async function Meetings({ searchParams }: { searchParams: PageProps<"/meetings">
                   <tr key={row.id}>
                     <td className="nowrap">{when.format(new Date(row.scheduledStart))}</td>
                     <td><Link href={`/meetings/${row.id}`}>{row.title}</Link></td>
-                    <td className="num">{usd.format(row.costScheduled)}</td>
+                    <td className="num">{usd.format(row.cost)}</td>
                     <td className="num">{row.attendeeCount}</td>
                     <td>{PLATFORM[row.platform]}</td>
                     <td><Flags row={row} /></td>
@@ -98,6 +98,7 @@ function Flags({ row }: { row: MeetingListItem }) {
       {row.estimated && <span className="badge" title="Includes someone without a rate band, priced at the median">estimated</span>}
       {row.external && <span className="tag">external</span>}
       {row.private && <span className="tag">private</span>}
+      {row.unrecognizedParticipant && <span className="badge" title="Someone in the call isn't on the roster">unrecognized</span>}
       {row.botEligible && <span className="tag accent" title="Three or more internal people on Google Meet, no outsiders">bot-eligible</span>}
     </span>
   );

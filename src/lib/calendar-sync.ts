@@ -3,6 +3,7 @@ import { adapters } from "@/adapters";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { db } from "@/db/client";
 import { meeting, meetingAttendee, orgSettings, person, rateBand, series } from "@/db/schema";
+import { retryUnprocessedBots } from "./attendance";
 import { reconcileBots } from "./bots";
 import { classify, eventKey, type KnownPerson } from "./classify";
 import { sendPreMeetingAlerts } from "./pre-meeting-alerts";
@@ -87,6 +88,9 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   result.botsCreated = bots.created;
   result.botsCancelled = bots.cancelled;
   result.errors.push(...bots.errors);
+
+  const processing = await retryUnprocessedBots(now);
+  result.errors.push(...processing.errors);
   return result;
 }
 

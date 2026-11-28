@@ -1,6 +1,6 @@
 import { Google, decodeIdToken } from "arctic";
 import { importPKCS8, SignJWT } from "jose";
-import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, SlackAdapter, SlackUser } from "./types";
+import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, SlackAdapter, SlackUser } from "./types";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -161,6 +161,21 @@ const recall: RecallAdapter = {
     const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "DELETE" });
     // 405: the bot already joined or is about to, and can no longer be deleted.
     if (!response.ok && response.status !== 404) throw new Error(`Recall delete bot ${botId} failed: ${response.status}`);
+  },
+
+  async getParticipantEvents(botId) {
+    const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "GET" });
+    if (!response.ok) throw new Error(`Recall retrieve bot ${botId} failed: ${response.status}`);
+    const retrieved = (await response.json()) as {
+      recordings?: { media_shortcuts?: { participant_events?: { data?: { participant_events_download_url?: string } } } }[];
+    };
+    // Docs place the URL under media_shortcuts; slice 15 confirms against a real response.
+    const url = retrieved.recordings?.at(-1)?.media_shortcuts?.participant_events?.data?.participant_events_download_url;
+    if (!url) throw new Error(`Recall participant events for ${botId} not ready`);
+    // Download URLs are pre-signed: no Authorization header.
+    const file = await fetch(url);
+    if (!file.ok) throw new Error(`Recall participant events download for ${botId} failed: ${file.status}`);
+    return (await file.json()) as RecallParticipantEvent[];
   },
 };
 // ---- Slack Web API with the bot token ----

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppHeader, FormStatus } from "@/components/app-header";
 import { dateTimeFormat, PLATFORM_LABEL, perYearLabel, usd0, usd2 } from "@/components/format";
 import { getMeeting } from "@/lib/meetings";
+import { listRoster } from "@/lib/roster";
 import { requireFounderPage } from "@/lib/page-session";
 import { getSettings } from "@/lib/settings";
 
@@ -29,7 +30,7 @@ function recordingSummary(detail: Awaited<ReturnType<typeof getMeeting>> & objec
   return "No bot yet. Bots are scheduled for upcoming meetings more than 10 minutes out.";
 }
 
-const RSVP: Record<string, string> = { accepted: "Accepted", declined: "Declined", tentative: "Maybe", needsAction: "No reply" };
+const RSVP: Record<string, string> = { accepted: "Accepted", declined: "Declined", tentative: "Maybe", needsAction: "No reply", notInvited: "Not invited" };
 
 
 
@@ -47,7 +48,7 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
   const founder = await requireFounderPage();
   const { id } = await params;
   const { saved, error } = await searchParams;
-  const [detail, { timezone }] = await Promise.all([getMeeting(Number(id)), getSettings()]);
+  const [detail, { timezone }, roster] = await Promise.all([getMeeting(Number(id)), getSettings(), listRoster()]);
   if (!detail) notFound();
   const when = dateTimeFormat(timezone);
   const minutes = Math.round((Date.parse(detail.scheduledEnd) - Date.parse(detail.scheduledStart)) / 60_000);
@@ -71,11 +72,16 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         {(detail.optedOut || detail.seriesOptedOut) && <span className="tag">not recorded</span>}
         {detail.botKickedAtMinute !== null && <span className="tag">bot removed at {detail.botKickedAtMinute} min</span>}
         {detail.botNotAdmitted && <span className="tag">bot not admitted</span>}
+        {detail.unrecognizedParticipant && <span className="badge" title="Someone in the call isn't on the roster, or was marked an outsider">unrecognized participant</span>}
         {detail.cancelled && <span className="tag">cancelled</span>}
       </p>
 
       <div className="stats">
-        <div><span className="stat">{detail.priced ? usd0.format(detail.costScheduled) : "Not priced"}</span><span className="muted">scheduled cost</span></div>
+        {detail.observed && detail.costActual !== null ? (
+          <div><span className="stat">{usd0.format(detail.costActual)}</span><span className="muted">actual cost (scheduled {usd0.format(detail.costScheduled)})</span></div>
+        ) : (
+          <div><span className="stat">{detail.priced ? usd0.format(detail.costScheduled) : "Not priced"}</span><span className="muted">scheduled cost</span></div>
+        )}
         <div><span className="stat">{detail.attendeeCount}</span><span className="muted">internal people charged</span></div>
         {detail.series && (
           <div>
@@ -106,20 +112,60 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         )}
       </section>
 
+      {detail.participants.length > 0 && (
+        <section className="card">
+          <h2>Who was in the call</h2>
+          <p className="muted small">Names as they appeared in Google Meet, matched to the roster. Matching a name remembers it for next time.</p>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Name in the call</th><th className="num">Present</th><th>Matched to</th></tr></thead>
+              <tbody>
+                {detail.participants.map((participant) => (
+                  <tr key={participant.id}>
+                    <td>{participant.displayName}</td>
+                    <td className="num">{participant.minutes} min</td>
+                    <td>
+                      {participant.matchStatus === "matched" && <>{participant.personName}{participant.matchMethod === "fuzzy" && <span className="tag" title="Matched by similar name">guessed</span>}</>}
+                      {participant.matchStatus === "external" && <span className="tag">outsider</span>}
+                      {participant.matchStatus === "unmatched" && (
+                        <form action={`/api/participants/${participant.id}`} method="post" className="match-form">
+                          <select name="personId" defaultValue="" aria-label={`Who is ${participant.displayName}?`} required>
+                            <option value="" disabled>Who is this?</option>
+                            {roster.filter((entry) => entry.isInternal && entry.active).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                            <option value="external">Not on the team (outsider)</option>
+                          </select>
+                          <button className="link">Save</button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <h2>Breakdown</h2>
         <p className="muted small">Only founders see per-person cost.</p>
         <div className="scroll">
           <table>
-            <thead><tr><th>Person</th><th>RSVP</th><th className="num">Minutes</th><th className="num">Rate</th><th className="num">Cost</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Person</th><th>RSVP</th><th className="num">Scheduled</th>{detail.observed && <th className="num">Actual</th>}<th className="num">Rate</th>
+                <th className="num">{detail.observed ? "Actual cost" : "Cost"}</th>
+              </tr>
+            </thead>
             <tbody>
               {detail.attendees.map((line) => (
                 <tr key={line.email} className={line.internal ? undefined : "inactive"}>
                   <td>{line.name ?? line.email}{!line.internal && <span className="tag">external</span>}</td>
                   <td>{RSVP[line.rsvp] ?? line.rsvp}</td>
-                  <td className="num">{line.scheduledMinutes}</td>
+                  <td className="num">{line.scheduledMinutes} min</td>
+                  {detail.observed && <td className="num">{line.actualMinutes === null ? "—" : `${line.actualMinutes} min`}</td>}
                   <td className="num">{line.internal ? `${usd2.format(line.rateSnapshot)}/hr` : "—"}{line.estimated && <span className="badge">estimated</span>}</td>
-                  <td className="num">{line.internal ? usd2.format(line.costScheduled) : "—"}</td>
+                  <td className="num">{line.internal ? usd2.format(detail.observed && line.costActual !== null ? line.costActual : line.costScheduled) : "—"}</td>
                 </tr>
               ))}
             </tbody>

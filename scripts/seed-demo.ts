@@ -5,9 +5,10 @@
 import { fakes, installFakeAdapters } from "@/adapters/fakes";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { syncCalendars } from "@/lib/calendar-sync";
-import { and, isNotNull, notLike } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lt, notLike } from "drizzle-orm";
 import { db } from "@/db/client";
-import { person } from "@/db/schema";
+import { bot, meeting, person } from "@/db/schema";
+import { processFinishedBot } from "@/lib/attendance";
 import { addPerson, createRateBand, listRateBands, listRoster } from "@/lib/roster";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -104,7 +105,50 @@ async function main() {
   const result = await syncCalendars();
   // Only demo calendars count as synced, so real people still get their 90-day backfill later.
   await db.update(person).set({ calendarSyncedAt: null }).where(and(notLike(person.email, "%.demo@%"), isNotNull(person.calendarSyncedAt)));
-  console.log(`Seeded demo data: ${result.meetingsUpserted} meetings from ${result.calendarsPolled} calendars. Open /meetings.`);
+  // Play back the last two planning reviews as if a bot recorded them: an overrun, an early leaver,
+  // and "Rohan's iPhone" for the founder to match.
+  const recorded = await db
+    .select()
+    .from(meeting)
+    .where(and(eq(meeting.seriesId, "planning"), lt(meeting.scheduledEnd, new Date()), eq(meeting.observed, false)))
+    .orderBy(desc(meeting.scheduledStart))
+    .limit(2);
+  for (const [index, target] of recorded.entries()) {
+    const recallBotId = `demo_bot_${target.id}`;
+    const start = target.scheduledStart.getTime();
+    const at = (minutes: number) => new Date(start + minutes * 60_000).toISOString();
+    const overrun = index === 0 ? 12 : 0;
+    const names = ["Priya Shah", "Arjun Mehta", "Neha Rao", "Rohan's iPhone", "Kavya Nair", "Meera Joshi"];
+    fakes.recall.participantEvents.set(
+      recallBotId,
+      names.flatMap((name, position) => {
+        const participant = { id: position + 1, name, is_host: position === 0, platform: "desktop", email: null };
+        const leave = name === "Meera Joshi" ? 45 : 90 + overrun;
+        return [
+          { id: `j${position}`, action: "join", participant, timestamp: { absolute: at(position === 0 ? -2 : 1), relative: 0 } },
+          { id: `l${position}`, action: "leave", participant, timestamp: { absolute: at(leave), relative: 0 } },
+        ];
+      }),
+    );
+    await db
+      .insert(bot)
+      .values({
+        meetingId: target.id,
+        recallBotId,
+        status: "done",
+        meetingUrl: target.meetUrl ?? "https://meet.google.com/demo",
+        joinAt: new Date(start - 60_000),
+        admittedAt: new Date(start),
+        callEndedAt: new Date(start + (90 + overrun) * 60_000),
+        endSubCode: "call_ended_by_host",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
+    await processFinishedBot(recallBotId, new Date());
+  }
+
+  console.log(`Seeded demo data: ${result.meetingsUpserted} meetings from ${result.calendarsPolled} calendars, ${recorded.length} recorded. Open /meetings.`);
   process.exit(0);
 }
 

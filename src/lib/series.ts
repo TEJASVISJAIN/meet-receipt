@@ -48,7 +48,7 @@ function summarize(row: typeof series.$inferSelect, instances: MeetingRow[], now
 
   const recent = held.filter(inWindow(AVERAGE_WINDOW_DAYS));
   const basis = recent.length ? recent : instances.filter((instance) => instance.isPriced);
-  const averageCost = round(mean(basis.map((instance) => instance.costScheduled)) ?? 0, 2);
+  const averageCost = round(mean(basis.map((instance) => (instance.costActual ?? instance.costScheduled))) ?? 0, 2);
 
   const fromRule = frequencyFromRecurrence(row.recurrence);
   const observed = fromRule ? null : frequencyFromSpacing(instances.map((instance) => instance.scheduledStart));
@@ -57,7 +57,7 @@ function summarize(row: typeof series.$inferSelect, instances: MeetingRow[], now
 
   const last = held.filter(inWindow(TREND_WINDOW_DAYS));
   const before = held.filter(inWindow(TREND_WINDOW_DAYS, TREND_WINDOW_DAYS));
-  const [costNow, costBefore] = [mean(last.map((i) => i.costScheduled)), mean(before.map((i) => i.costScheduled))];
+  const [costNow, costBefore] = [mean(last.map((i) => (i.costActual ?? i.costScheduled))), mean(before.map((i) => (i.costActual ?? i.costScheduled)))];
   const costChange = costNow !== null && costBefore ? round(costNow / costBefore - 1, 3) : null;
   const attendeesNow = mean(last.map((i) => i.attendeeCount));
   const attendeesBefore = mean(before.map((i) => i.attendeeCount));
@@ -79,7 +79,7 @@ function summarize(row: typeof series.$inferSelect, instances: MeetingRow[], now
     },
     costHistory: recent
       .sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
-      .map((instance) => ({ start: instance.scheduledStart.toISOString(), cost: instance.costScheduled })),
+      .map((instance) => ({ start: instance.scheduledStart.toISOString(), cost: (instance.costActual ?? instance.costScheduled) })),
   };
 }
 
@@ -113,7 +113,7 @@ export async function getSeries(id: string, now = new Date()) {
     instances: instances.map((instance) => ({
       id: instance.id,
       scheduledStart: instance.scheduledStart.toISOString(),
-      costScheduled: instance.costScheduled,
+      costScheduled: (instance.costActual ?? instance.costScheduled),
       attendeeCount: instance.attendeeCount,
       priced: instance.isPriced,
       observed: instance.observed,

@@ -43,6 +43,13 @@
       "when": 1795899024527,
       "tag": "0005_bots",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795899545786,
+      "tag": "0006_attendance",
+      "breakpoints": true
     }
   ]
 }

@@ -65,10 +65,29 @@ export interface CreateBotInput {
   retentionHours: number;
 }
 
+/** Recall's participant object, as in its download schemas (docs.recall.ai/docs/download-schemas). */
+export interface RecallParticipant {
+  id: number;
+  name: string | null;
+  is_host?: boolean | null;
+  platform?: string | null;
+  email?: string | null;
+}
+
+/** One entry of a recording's participant events file, in Recall's own shape so captured files replay unchanged. */
+export interface RecallParticipantEvent {
+  id: string;
+  action: string;
+  participant: RecallParticipant;
+  timestamp: { absolute: string; relative: number };
+}
+
 export interface RecallAdapter {
   createBot(input: CreateBotInput): Promise<{ id: string }>;
   /** Cancels a scheduled bot that has not joined yet. */
   deleteBot(botId: string): Promise<void>;
+  /** The participant events file of a finished bot's recording. */
+  getParticipantEvents(botId: string): Promise<RecallParticipantEvent[]>;
 }
 
 export interface SlackMessage {

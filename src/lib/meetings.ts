@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { meeting, meetingAttendee, person } from "@/db/schema";
+import { meeting, meetingAttendee, meetingParticipant, person } from "@/db/schema";
+import { fromIso, totalMinutes } from "./intervals";
 import { latestBotFor } from "./bots";
 import { getSeries } from "./series";
 
@@ -13,6 +14,9 @@ export interface MeetingListOptions {
   /** Include unpriced meetings (diagnostics); priced only by default. */
   includeUnpriced?: boolean;
 }
+
+/** Observed cost when a bot measured it, otherwise scheduled. */
+const effectiveCost = sql`coalesce(${meeting.costActual}, ${meeting.costScheduled})`;
 
 export async function listMeetings({ sort = "cost", personEmail, includeUnpriced = false }: MeetingListOptions = {}) {
   const filters = [eq(meeting.cancelled, false)];
@@ -32,7 +36,7 @@ export async function listMeetings({ sort = "cost", personEmail, includeUnpriced
     .select()
     .from(meeting)
     .where(and(...filters))
-    .orderBy(...(sort === "cost" ? [desc(meeting.costScheduled), desc(meeting.scheduledStart)] : [desc(meeting.scheduledStart)]), asc(meeting.id))
+    .orderBy(...(sort === "cost" ? [desc(effectiveCost), desc(meeting.scheduledStart)] : [desc(meeting.scheduledStart)]), asc(meeting.id))
     .limit(500);
 
   const attendees = rows.length
@@ -53,6 +57,9 @@ export async function listMeetings({ sort = "cost", personEmail, includeUnpriced
     botEligible: row.botEligible,
     observed: row.observed,
     costScheduled: row.costScheduled,
+    costActual: row.costActual,
+    cost: row.costActual ?? row.costScheduled,
+    unrecognizedParticipant: row.unrecognizedParticipant,
     estimated: row.isEstimated,
     attendeeCount: row.attendeeCount,
     attendees: attendees
@@ -64,6 +71,8 @@ export async function listMeetings({ sort = "cost", personEmail, includeUnpriced
         scheduledMinutes: line.scheduledMinutes,
         rateSnapshot: line.rateSnapshot,
         costScheduled: line.costScheduled,
+        actualMinutes: line.actualMinutes,
+        costActual: line.costActual,
         estimated: line.isEstimated,
       })),
   }));
@@ -75,7 +84,7 @@ export async function getMeeting(id: number) {
   if (!Number.isInteger(id)) return null;
   const [row] = await db.select().from(meeting).where(eq(meeting.id, id));
   if (!row) return null;
-  const [attendees, seriesSummary, latestBot] = await Promise.all([
+  const [attendees, seriesSummary, latestBot, participants] = await Promise.all([
     db
       .select({
         email: meetingAttendee.email,
@@ -85,6 +94,8 @@ export async function getMeeting(id: number) {
         scheduledMinutes: meetingAttendee.scheduledMinutes,
         rateSnapshot: meetingAttendee.rateSnapshot,
         costScheduled: meetingAttendee.costScheduled,
+        actualMinutes: meetingAttendee.actualMinutes,
+        costActual: meetingAttendee.costActual,
         estimated: meetingAttendee.isEstimated,
       })
       .from(meetingAttendee)
@@ -93,6 +104,20 @@ export async function getMeeting(id: number) {
       .orderBy(desc(meetingAttendee.costScheduled), asc(meetingAttendee.email)),
     row.seriesId ? getSeries(row.seriesId) : null,
     latestBotFor(id),
+    db
+      .select({
+        id: meetingParticipant.id,
+        displayName: meetingParticipant.displayName,
+        intervals: meetingParticipant.intervals,
+        personId: meetingParticipant.personId,
+        personName: person.name,
+        matchStatus: meetingParticipant.matchStatus,
+        matchMethod: meetingParticipant.matchMethod,
+      })
+      .from(meetingParticipant)
+      .leftJoin(person, eq(meetingParticipant.personId, person.id))
+      .where(eq(meetingParticipant.meetingId, id))
+      .orderBy(asc(meetingParticipant.displayName)),
   ]);
   return {
     id: row.id,
@@ -122,9 +147,12 @@ export async function getMeeting(id: number) {
     observed: row.observed,
     cancelled: row.cancelled,
     costScheduled: row.costScheduled,
+    costActual: row.costActual,
+    unrecognizedParticipant: row.unrecognizedParticipant,
     estimated: row.isEstimated,
     attendeeCount: row.attendeeCount,
     attendees,
+    participants: participants.map(({ intervals, ...participant }) => ({ ...participant, minutes: totalMinutes(fromIso(intervals)) })),
     series: seriesSummary
       ? { id: seriesSummary.id, title: seriesSummary.title, annualRunRate: seriesSummary.annualRunRate, instancesPerYear: seriesSummary.instancesPerYear }
       : null,
