@@ -136,3 +136,4 @@ details summary { cursor: pointer; color: var(--accent); }
 .topics { list-style: none; padding: 0 !important; }
 .topics li { position: relative; padding: 4px 8px; isolation: isolate; }
 .topic-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; z-index: -1; }
+.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }

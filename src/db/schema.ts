@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** Single-tenant: exactly one row, id = 1. */
 export const orgSettings = pgTable("org_settings", {
@@ -125,14 +126,20 @@ export const alert = pgTable(
     meetingId: integer("meeting_id").references(() => meeting.id, { onDelete: "set null" }),
     /** Set for recurring meetings: alerts dedupe per series, not per occurrence. */
     seriesId: text("series_id"),
-    type: text("type", { enum: ["pre_meeting_threshold", "bot_admit_nudge"] }).notNull(),
+    type: text("type", { enum: ["pre_meeting_threshold", "bot_admit_nudge", "receipt_attendee", "receipt_organizer", "founder_cost_alert"] }).notNull(),
     recipientEmail: text("recipient_email").notNull(),
     slackUserId: text("slack_user_id").notNull(),
     /** The meeting cost the alert reported, used to re-alert only when it grows. */
     cost: numeric("cost", { precision: 12, scale: 2, mode: "number" }).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
   },
-  (table) => [index("alert_lookup_idx").on(table.type, table.recipientEmail)],
+  (table) => [
+    index("alert_lookup_idx").on(table.type, table.recipientEmail),
+    // A receipt goes to each person once per meeting; inserting first claims it before sending.
+    uniqueIndex("alert_receipt_once_idx")
+      .on(table.meetingId, table.type, table.recipientEmail)
+      .where(sql`${table.type} in ('receipt_attendee', 'receipt_organizer', 'founder_cost_alert')`),
+  ],
 );
 
 export const BOT_STATUSES = ["scheduled", "joining", "waiting_room", "in_call", "call_ended", "done", "fatal", "cancelled"] as const;

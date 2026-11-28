@@ -149,11 +149,13 @@ export async function applyBotStatus(change: BotStatusEvent, now: Date): Promise
     // Best effort: a failure is recorded on the bot and retried by the calendar cron.
     const { processFinishedBot } = await import("./attendance");
     await processFinishedBot(row.recallBotId, now);
-    // The model call can take a minute; run it after Recall gets its response.
+    // The model call can take a minute; extraction and receipts run after Recall gets its response.
     const meetingId = row.meetingId;
     runAfterResponse(async () => {
       const { extractMeeting } = await import("./extraction");
       await extractMeeting(meetingId, new Date());
+      const { sendReceipts } = await import("./receipts");
+      await sendReceipts(new Date(), [meetingId]);
     });
   }
   return "applied";

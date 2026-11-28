@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { meeting, meetingAttendee, orgSettings, person, rateBand, series } from "@/db/schema";
 import { retryUnprocessedBots } from "./attendance";
 import { extractPendingMeetings } from "./extraction";
+import { sendReceipts } from "./receipts";
 import { reconcileBots } from "./bots";
 import { classify, eventKey, type KnownPerson } from "./classify";
 import { sendPreMeetingAlerts } from "./pre-meeting-alerts";
@@ -28,6 +29,7 @@ export interface SyncResult {
   botsCreated: number;
   botsCancelled: number;
   meetingsExtracted: number;
+  receiptsSent: number;
   errors: { email: string; message: string }[];
 }
 
@@ -36,7 +38,7 @@ export interface SyncResult {
  * and stores each occurrence with its classification and scheduled cost. Safe to re-run.
  */
 export async function syncCalendars(now = new Date()): Promise<SyncResult> {
-  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, alertsSent: 0, botsCreated: 0, botsCancelled: 0, meetingsExtracted: 0, errors: [] };
+  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, alertsSent: 0, botsCreated: 0, botsCancelled: 0, meetingsExtracted: 0, receiptsSent: 0, errors: [] };
   result.peopleDiscovered += await ensureFoundersOnRoster();
   const { calendarFirstSyncedAt } = await getSettings();
 
@@ -97,6 +99,10 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   const extracted = await extractPendingMeetings(now);
   result.meetingsExtracted = extracted.extracted;
   result.errors.push(...extracted.errors);
+
+  const receipts = await sendReceipts(now);
+  result.receiptsSent = receipts.sent;
+  result.errors.push(...receipts.errors);
   return result;
 }
 

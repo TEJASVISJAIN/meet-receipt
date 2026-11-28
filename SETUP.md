@@ -79,6 +79,12 @@ curl -s -H "Authorization: Bearer $SLACK_BOT_TOKEN" https://slack.com/api/auth.t
 
 Then run the `/api/cron/slack-users` cron once from **Vercel → Settings → Cron Jobs** (it also runs hourly). People & rates then marks anyone whose email doesn't match a Slack account as "not in Slack". They won't get alerts or receipts until it matches, for example when their Slack profile uses a personal email.
 
+**Receipts after meetings:** once a recorded meeting is processed, attendees, the organizer and (over the threshold) founders each get one DM, at the level of detail their role allows:
+- Attendees: the meeting's total cost, scheduled vs actual time, decisions, action items, open questions, and three poll buttons (the buttons start working with slice 12's Interactivity URL).
+- Organizer: the same, plus speaking share by name and an attendance line in counts, never names.
+- Founders, when the recorded cost is over the threshold: everything, plus the per-person breakdown and flags such as an unmatched participant or estimated rates.
+- Unrecorded meetings over the threshold send only the organizer's receipt; 1:1s and small meetings send nothing. Nothing is sent for meetings that ended before the calendar was connected, or more than two days ago.
+
 **What organizers will see:** when a meeting is created or grows so its scheduled cost passes the alert threshold (Settings, default $1,000), the organizer gets one DM with the meeting name, head count and approximate hourly cost, never per-person figures. Recurring meetings alert once per series. Nothing is sent about meetings that already existed when the calendar was first connected.
 
 ## 6. Recall.ai (meeting bot)

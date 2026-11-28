@@ -150,6 +150,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
 
       <SpeakingShareSection speakingShare={detail.speakingShare} />
 
+      <ReceiptsSection receipts={detail.receipts} timezone={timezone} />
+
       <TranscriptSection transcript={detail.transcript} timezone={timezone} />
 
       <section className="card">
@@ -236,6 +238,30 @@ function OutcomeSection({ extraction }: { extraction: MeetingDetail["extraction"
           <p className="muted small">Extracted from the transcript by {extraction.model}. Speech recognition can mishear; check anything that matters.</p>
         </>
       )}
+    </section>
+  );
+}
+
+const RECEIPT_LABEL: Record<string, string> = {
+  receipt_attendee: "attendee receipt",
+  receipt_organizer: "organizer receipt (adds speaking share and attendance)",
+  founder_cost_alert: "founder alert (adds the per-person breakdown)",
+};
+
+/** Who was sent which Slack receipt for this meeting. */
+function ReceiptsSection({ receipts, timezone }: { receipts: MeetingDetail["receipts"]; timezone: string }) {
+  if (receipts.length === 0) return null;
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    <section className="card">
+      <h2>Receipts sent</h2>
+      <ul className="plain">
+        {receipts.map((receipt) => (
+          <li key={`${receipt.type}:${receipt.recipientEmail}`}>
+            {receipt.name ?? receipt.recipientEmail} <span className="muted">· {RECEIPT_LABEL[receipt.type]} · {time.format(new Date(receipt.sentAt))}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

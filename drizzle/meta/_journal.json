@@ -71,6 +71,13 @@
       "when": 1795901285283,
       "tag": "0009_speaking_share",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795901541703,
+      "tag": "0010_receipts",
+      "breakpoints": true
     }
   ]
 }
