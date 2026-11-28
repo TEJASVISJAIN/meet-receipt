@@ -1,4 +1,4 @@
-import type { Adapters, CreateBotInput, GoogleCalendarEvent, RecallParticipantEvent, SlackMessage, SlackUser } from "./types";
+import type { Adapters, CreateBotInput, GoogleCalendarEvent, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackMessage, SlackUser } from "./types";
 import { setAdapters } from "./index";
 
 /** In-memory stand-ins for every external service. Tests read and steer them through `fakes`. */
@@ -70,6 +70,23 @@ class FakeRecall {
     const events = this.participantEvents.get(botId);
     if (!events) throw new Error(`Recall participant events for ${botId} not ready`);
     return events;
+  }
+
+  transcripts = new Map<string, { transcript: RecallTranscriptBlock[]; speakerTimeline: RecallSpeakerSegment[] }>();
+  transcriptCalls: string[] = [];
+  mediaDeleted: string[] = [];
+  failMediaDeletion = false;
+
+  async getTranscript(botId: string) {
+    this.transcriptCalls.push(botId);
+    const files = this.transcripts.get(botId);
+    if (!files) throw new Error(`Recall transcript for ${botId} not ready`);
+    return files;
+  }
+
+  async deleteMedia(botId: string) {
+    if (this.failMediaDeletion) throw new Error(`Recall delete media for ${botId} failed: 400 Cannot delete media for an in-progress bot.`);
+    this.mediaDeleted.push(botId);
   }
 
   /** Bots created and not deleted. */

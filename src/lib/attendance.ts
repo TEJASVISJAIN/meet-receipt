@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { adapters } from "@/adapters";
 import type { RecallParticipantEvent } from "@/adapters/types";
 import { db } from "@/db/client";
 import { bot, meeting, meetingAttendee, meetingParticipant, person, rateBand } from "@/db/schema";
+import { storeTranscript } from "./transcripts";
 import { fromIso, toIso, totalMinutes, union, type Interval } from "./intervals";
 import { matchName, nameTokens, type Candidate } from "./name-match";
 import { rateFor } from "./rates";
@@ -11,36 +12,66 @@ import { getSettings } from "./settings";
 const UNOBSERVED_SUB_CODES = new Set(["bot_kicked_from_call", "timeout_exceeded_waiting_room", "call_ended_by_platform_waiting_room_timeout", "bot_kicked_from_waiting_room"]);
 const roundCents = (value: number) => Math.round(value * 100) / 100;
 
+/** Recall keeps a bot's files 7 days; after that a retry can only fail. */
+const RETRY_WINDOW_MS = 8 * 24 * 60 * 60 * 1000;
+
 /**
- * Turns a finished bot into observed attendance and actual cost, once. When the team removed the bot
- * or never let it in, the recording is partial or empty, so the scheduled cost stands as actual.
+ * Processes a finished bot in three idempotent steps, each recorded on the bot:
+ * 1. attendance and actual cost from participant events;
+ * 2. the transcript and speaker timeline (skipped when the team removed the bot or never let it in);
+ * 3. deleting everything at Recall, only once 1 and 2 are stored.
+ * A failed step stops the run and is retried by the calendar cron.
  */
 export async function processFinishedBot(recallBotId: string, now: Date): Promise<"processed" | "skipped" | "failed"> {
   const [row] = await db.select().from(bot).where(eq(bot.recallBotId, recallBotId));
-  if (!row || row.processedAt || (row.status !== "done" && row.status !== "fatal")) return "skipped";
+  if (!row || row.mediaDeletedAt || (row.status !== "done" && row.status !== "fatal")) return "skipped";
   const [target] = await db.select().from(meeting).where(eq(meeting.id, row.meetingId));
-
   const unobserved = row.status === "fatal" || (row.endSubCode !== null && UNOBSERVED_SUB_CODES.has(row.endSubCode)) || target.botKickedAtMinute !== null || target.botNotAdmitted;
-  if (unobserved) {
-    await keepScheduledAsActual(row.meetingId);
-  } else {
-    let events: RecallParticipantEvent[];
-    try {
-      events = await adapters().recall.getParticipantEvents(recallBotId);
-    } catch (error) {
-      await db.update(bot).set({ processingError: error instanceof Error ? error.message : String(error), updatedAt: now }).where(eq(bot.id, row.id));
-      return "failed";
+  const fail = async (error: unknown) => {
+    await db.update(bot).set({ processingError: error instanceof Error ? error.message : String(error), updatedAt: now }).where(eq(bot.id, row.id));
+    return "failed" as const;
+  };
+
+  if (!row.processedAt) {
+    if (unobserved) {
+      await keepScheduledAsActual(row.meetingId);
+    } else {
+      let events: RecallParticipantEvent[];
+      try {
+        events = await adapters().recall.getParticipantEvents(recallBotId);
+      } catch (error) {
+        return fail(error);
+      }
+      await storeParticipants(row.meetingId, events, row.callEndedAt);
+      await recomputeActual(row.meetingId);
     }
-    await storeParticipants(row.meetingId, events, row.callEndedAt);
-    await recomputeActual(row.meetingId);
+    await db.update(bot).set({ processedAt: now, updatedAt: now }).where(eq(bot.id, row.id));
   }
-  await db.update(bot).set({ processedAt: now, processingError: null, updatedAt: now }).where(eq(bot.id, row.id));
+
+  if (!unobserved && !row.transcriptFetchedAt) {
+    try {
+      await storeTranscript(row.meetingId, await adapters().recall.getTranscript(recallBotId), now);
+    } catch (error) {
+      return fail(error);
+    }
+    await db.update(bot).set({ transcriptFetchedAt: now, updatedAt: now }).where(eq(bot.id, row.id));
+  }
+
+  try {
+    await adapters().recall.deleteMedia(recallBotId);
+  } catch (error) {
+    return fail(error);
+  }
+  await db.update(bot).set({ mediaDeletedAt: now, processingError: null, updatedAt: now }).where(eq(bot.id, row.id));
   return "processed";
 }
 
-/** Finished bots whose processing failed or never ran, e.g. participant events weren't ready yet. */
+/** Finished bots not fully processed yet, within Recall's retention window. */
 export async function retryUnprocessedBots(now: Date): Promise<{ processed: number; errors: { email: string; message: string }[] }> {
-  const pending = await db.select({ recallBotId: bot.recallBotId }).from(bot).where(and(inArray(bot.status, ["done", "fatal"]), isNull(bot.processedAt)));
+  const pending = await db
+    .select({ recallBotId: bot.recallBotId })
+    .from(bot)
+    .where(and(inArray(bot.status, ["done", "fatal"]), isNull(bot.mediaDeletedAt), gt(bot.joinAt, new Date(now.getTime() - RETRY_WINDOW_MS))));
   let processed = 0;
   const errors: { email: string; message: string }[] = [];
   for (const { recallBotId } of pending) {

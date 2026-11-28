@@ -103,6 +103,8 @@ curl -s -H "Authorization: Token $RECALL_API_KEY" https://us-west-2.recall.ai/ap
 - When the bot is stuck in the waiting room, the organizer gets one Slack DM to admit it.
 - If someone removes the bot, the meeting records the minute. If it is never admitted, the meeting is marked "not admitted". Either way the meeting keeps its scheduled cost.
 - When a bot finishes, the app downloads its participant join/leave events and prices the meeting from who actually attended. Names it can't match to the roster show up on the meeting page under "Who was in the call". Match each one once and it's remembered.
+- It then downloads the transcript and speaker timeline and deletes everything Recall stored for that bot (`POST /bot/{id}/delete_media/`). Deletion waits until both are safely stored; if anything fails, the calendar cron retries until Recall's 7-day retention runs out.
+- Transcripts are kept for the retention period in Settings (default 30 days), then a daily cron (`/api/cron/purge-transcripts`) deletes the text. Costs, attendance and meeting facts stay.
 
 **To confirm on the first real recording** (slice 15): the docs don't spell out the transcript-only request shape, so check that bots record a transcript and participant events but **no video**. Also confirm the participant events link sits at `recordings[].media_shortcuts.participant_events.data.participant_events_download_url`, since the docs show two different paths. Both are in `src/adapters/real.ts`.
 

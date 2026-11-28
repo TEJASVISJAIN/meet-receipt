@@ -55,3 +55,28 @@ export function participantEvents(stretches: [name: string, joined: string, left
   }
   return events.sort((a, b) => Date.parse(a.timestamp.absolute) - Date.parse(b.timestamp.absolute));
 }
+
+import type { RecallSpeakerSegment, RecallTranscriptBlock } from "@/adapters/types";
+
+type Line = [speaker: string, startSeconds: number, endSeconds: number, text: string];
+
+/** Recall transcript and speaker timeline files for lines spoken at seconds into the recording. */
+export function transcriptFiles(lines: Line[], recordingStart: string) {
+  const ids = new Map<string, number>();
+  const participant = (name: string) => {
+    if (!ids.has(name)) ids.set(name, 500 + ids.size);
+    return { id: ids.get(name)!, name, is_host: false, platform: "desktop", email: null };
+  };
+  const at = (seconds: number) => ({ absolute: new Date(Date.parse(recordingStart) + seconds * 1000).toISOString(), relative: seconds });
+  const transcript: RecallTranscriptBlock[] = lines.map(([speaker, start, end, text]) => {
+    const words = text.split(" ");
+    const step = (end - start) / words.length;
+    return {
+      participant: participant(speaker),
+      language_code: "en",
+      words: words.map((word, index) => ({ text: word, start_timestamp: at(start + index * step), end_timestamp: at(start + (index + 1) * step) })),
+    };
+  });
+  const speakerTimeline: RecallSpeakerSegment[] = lines.map(([speaker, start, end]) => ({ participant: participant(speaker), start_timestamp: at(start), end_timestamp: at(end) }));
+  return { transcript, speakerTimeline };
+}

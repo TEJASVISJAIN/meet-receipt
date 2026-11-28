@@ -126,3 +126,7 @@ td .tag { margin-left: 6px; }
 
 .match-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .match-form select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+
+details summary { cursor: pointer; color: var(--accent); }
+.transcript { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.transcript li { line-height: 1.45; }

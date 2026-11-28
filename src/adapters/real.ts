@@ -1,6 +1,6 @@
 import { Google, decodeIdToken } from "arctic";
 import { importPKCS8, SignJWT } from "jose";
-import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, SlackAdapter, SlackUser } from "./types";
+import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackAdapter, SlackUser } from "./types";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -164,20 +164,51 @@ const recall: RecallAdapter = {
   },
 
   async getParticipantEvents(botId) {
-    const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "GET" });
-    if (!response.ok) throw new Error(`Recall retrieve bot ${botId} failed: ${response.status}`);
-    const retrieved = (await response.json()) as {
-      recordings?: { media_shortcuts?: { participant_events?: { data?: { participant_events_download_url?: string } } } }[];
-    };
+    const shortcuts = await mediaShortcuts(botId);
     // Docs place the URL under media_shortcuts; slice 15 confirms against a real response.
-    const url = retrieved.recordings?.at(-1)?.media_shortcuts?.participant_events?.data?.participant_events_download_url;
+    const url = shortcuts?.participant_events?.data?.participant_events_download_url;
     if (!url) throw new Error(`Recall participant events for ${botId} not ready`);
-    // Download URLs are pre-signed: no Authorization header.
-    const file = await fetch(url);
-    if (!file.ok) throw new Error(`Recall participant events download for ${botId} failed: ${file.status}`);
-    return (await file.json()) as RecallParticipantEvent[];
+    return downloadPresigned<RecallParticipantEvent[]>(url, `participant events for ${botId}`);
+  },
+
+  async getTranscript(botId) {
+    const shortcuts = await mediaShortcuts(botId);
+    const transcriptUrl = shortcuts?.transcript?.data?.download_url;
+    const timelineUrl = shortcuts?.participant_events?.data?.speaker_timeline_download_url;
+    if (!transcriptUrl || !timelineUrl) throw new Error(`Recall transcript for ${botId} not ready`);
+    const [transcript, speakerTimeline] = await Promise.all([
+      downloadPresigned<RecallTranscriptBlock[]>(transcriptUrl, `transcript for ${botId}`),
+      downloadPresigned<RecallSpeakerSegment[]>(timelineUrl, `speaker timeline for ${botId}`),
+    ]);
+    return { transcript, speakerTimeline };
+  },
+
+  async deleteMedia(botId) {
+    const response = await recallFetch(`bot/${encodeURIComponent(botId)}/delete_media/`, { method: "POST" });
+    // 409: a deletion is already in progress, which is what we want.
+    if (!response.ok && response.status !== 409) throw new Error(`Recall delete media for ${botId} failed: ${response.status}`);
   },
 };
+
+interface RecallMediaShortcuts {
+  transcript?: { data?: { download_url?: string } };
+  participant_events?: { data?: { participant_events_download_url?: string; speaker_timeline_download_url?: string } };
+}
+
+/** Download links for the bot's latest recording, from Retrieve Bot. */
+async function mediaShortcuts(botId: string): Promise<RecallMediaShortcuts | undefined> {
+  const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "GET" });
+  if (!response.ok) throw new Error(`Recall retrieve bot ${botId} failed: ${response.status}`);
+  const retrieved = (await response.json()) as { recordings?: { media_shortcuts?: RecallMediaShortcuts }[] };
+  return retrieved.recordings?.at(-1)?.media_shortcuts;
+}
+
+/** Recall download URLs are pre-signed and expire: fetched without an Authorization header. */
+async function downloadPresigned<T>(url: string, what: string): Promise<T> {
+  const file = await fetch(url);
+  if (!file.ok) throw new Error(`Recall ${what} download failed: ${file.status}`);
+  return (await file.json()) as T;
+}
 // ---- Slack Web API with the bot token ----
 
 const SLACK_MAX_RETRIES = 3;

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AppHeader, FormStatus } from "@/components/app-header";
 import { dateTimeFormat, PLATFORM_LABEL, perYearLabel, usd0, usd2 } from "@/components/format";
-import { getMeeting } from "@/lib/meetings";
+import { getMeeting, type MeetingDetail } from "@/lib/meetings";
 import { listRoster } from "@/lib/roster";
 import { requireFounderPage } from "@/lib/page-session";
 import { getSettings } from "@/lib/settings";
@@ -146,6 +146,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         </section>
       )}
 
+      <TranscriptSection transcript={detail.transcript} timezone={timezone} />
+
       <section className="card">
         <h2>Breakdown</h2>
         <p className="muted small">Only founders see per-person cost.</p>
@@ -173,5 +175,40 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         </div>
       </section>
     </>
+  );
+}
+
+function clock(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const secondsPart = Math.floor(totalSeconds % 60);
+  return `${minutes}:${String(secondsPart).padStart(2, "0")}`;
+}
+
+function TranscriptSection({ transcript, timezone }: { transcript: MeetingDetail["transcript"]; timezone: string }) {
+  if (transcript.status === "none") return null;
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric", year: "numeric" });
+  return (
+    <section className="card">
+      <h2>Transcript</h2>
+      {transcript.status === "pending" && <p className="muted">Waiting for Recall to finish the transcript. It is fetched automatically.</p>}
+      {transcript.status === "expired" && (
+        <p className="muted">Transcript expired on {day.format(new Date(transcript.expiresAt))} and was deleted. Costs, attendance and the meeting facts are kept.</p>
+      )}
+      {transcript.status === "available" && (
+        <>
+          <p className="muted small">Visible to founders only. Deleted on {day.format(new Date(transcript.expiresAt))}; the recording is already deleted at Recall.</p>
+          <details>
+            <summary>Show {transcript.segments.length} lines</summary>
+            <ol className="transcript">
+              {transcript.segments.map((segment, index) => (
+                <li key={index}>
+                  <span className="mono muted">{clock(segment.startSeconds)}</span> <strong>{segment.speaker}</strong> {segment.text}
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
+      )}
+    </section>
   );
 }

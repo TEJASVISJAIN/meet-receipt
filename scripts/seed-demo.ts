@@ -130,6 +130,23 @@ async function main() {
         ];
       }),
     );
+    const lines: [string, number, number, string][] = [
+      ["Priya Shah", 4, 30, "Okay, let's start with the pricing page. Where are we?"],
+      ["Arjun Mehta", 31, 70, "Design is done. Engineering needs two more days for the checkout changes."],
+      ["Rohan's iPhone", 71, 95, "I can take the analytics events if that helps."],
+      ["Neha Rao", 96, 130, "Then we ship Thursday. Kavya, can you own the release notes?"],
+      ["Kavya Nair", 131, 150, "Yes, I'll have a draft by Wednesday."],
+      ["Priya Shah", 151, 180, "Open question: do we grandfather existing customers? Let's decide next week."],
+    ];
+    const participantFor = (name: string) => ({ id: names.indexOf(name) + 1, name, is_host: false, platform: "desktop", email: null });
+    const stamp = (secondsIn: number) => ({ absolute: new Date(start + secondsIn * 1000).toISOString(), relative: secondsIn });
+    fakes.recall.transcripts.set(recallBotId, {
+      transcript: lines.map(([name, from, to, text]) => {
+        const words = text.split(" ");
+        return { participant: participantFor(name), words: words.map((word, i) => ({ text: word, start_timestamp: stamp(from + ((to - from) * i) / words.length), end_timestamp: stamp(from + ((to - from) * (i + 1)) / words.length) })) };
+      }),
+      speakerTimeline: lines.map(([name, from, to]) => ({ participant: participantFor(name), start_timestamp: stamp(from), end_timestamp: stamp(to) })),
+    });
     await db
       .insert(bot)
       .values({

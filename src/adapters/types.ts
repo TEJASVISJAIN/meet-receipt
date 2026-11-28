@@ -82,12 +82,30 @@ export interface RecallParticipantEvent {
   timestamp: { absolute: string; relative: number };
 }
 
+/** One block of Recall's transcript file: a participant and their words (docs.recall.ai/docs/download-schemas). */
+export interface RecallTranscriptBlock {
+  participant: RecallParticipant;
+  language_code?: string;
+  words: { text: string; start_timestamp: { absolute: string | null; relative: number }; end_timestamp: { absolute: string | null; relative: number } }[];
+}
+
+/** One entry of Recall's speaker timeline file: a participant speaking from start to end. */
+export interface RecallSpeakerSegment {
+  participant: RecallParticipant;
+  start_timestamp: { absolute: string | null; relative: number };
+  end_timestamp: { absolute: string | null; relative: number };
+}
+
 export interface RecallAdapter {
   createBot(input: CreateBotInput): Promise<{ id: string }>;
   /** Cancels a scheduled bot that has not joined yet. */
   deleteBot(botId: string): Promise<void>;
   /** The participant events file of a finished bot's recording. */
   getParticipantEvents(botId: string): Promise<RecallParticipantEvent[]>;
+  /** The transcript and speaker timeline files of a finished bot's recording. */
+  getTranscript(botId: string): Promise<{ transcript: RecallTranscriptBlock[]; speakerTimeline: RecallSpeakerSegment[] }>;
+  /** Permanently deletes everything Recall stored for the bot. */
+  deleteMedia(botId: string): Promise<void>;
 }
 
 export interface SlackMessage {

@@ -153,6 +153,9 @@ export const bot = pgTable(
     endSubCode: text("end_sub_code"),
     /** Attendance computed from the finished recording; null until then. */
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    transcriptFetchedAt: timestamp("transcript_fetched_at", { withTimezone: true }),
+    /** Everything Recall stored for this bot was deleted; processing is complete. */
+    mediaDeletedAt: timestamp("media_deleted_at", { withTimezone: true }),
     processingError: text("processing_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -185,3 +188,30 @@ export const meetingParticipant = pgTable(
   },
   (table) => [index("meeting_participant_meeting_idx").on(table.meetingId), index("meeting_participant_status_idx").on(table.matchStatus)],
 );
+
+export interface TranscriptSegment {
+  displayName: string;
+  startSeconds: number;
+  endSeconds: number;
+  text: string;
+}
+
+export interface SpeakingInterval {
+  displayName: string;
+  startSeconds: number;
+  endSeconds: number;
+}
+
+/**
+ * A meeting's transcript, kept for the org's retention period. Purging clears the text but keeps the
+ * row, so the meeting page can say the transcript expired; derived facts live elsewhere and stay.
+ */
+export const transcript = pgTable("transcript", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull().unique().references(() => meeting.id, { onDelete: "cascade" }),
+  segments: jsonb("segments").$type<TranscriptSegment[]>(),
+  speakerTimeline: jsonb("speaker_timeline").$type<SpeakingInterval[]>(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  purgedAt: timestamp("purged_at", { withTimezone: true }),
+});
