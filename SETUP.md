@@ -144,6 +144,51 @@ RUN_LLM_CONTRACT=1 pnpm test tests/extraction.contract.test.ts
 
 ---
 
+## Shakedown: the first two weeks for real (slice 15)
+
+Everything above is tested against fakes. This is how you prove it against the real services, and capture real Recall payloads as test fixtures.
+
+### 1. Connect and check
+1. Finish steps 1–7, deploy to Vercel, and run `pnpm db:migrate` against production.
+2. Pull production settings and run the read-only preflight. Every line should be ✓; each ✗ names the step that fixes it:
+   ```sh
+   vercel env pull .env.production.local
+   pnpm tsx --env-file=.env.production.local scripts/preflight.ts
+   ```
+3. Sign in at `https://<your-domain>/login`, set rate bands on People & rates, and check Settings (threshold, digest time, timezone).
+
+### 2. Capture one real meeting
+1. In Vercel, add `RECALL_CAPTURE=1` and redeploy. The app then keeps raw Recall payloads (webhooks, the Retrieve Bot response, participant events, transcript, speaker timeline) in the `recall_capture` table.
+2. Hold one real Google Meet with three or more colleagues, booked at least 10 minutes ahead. Admit the bot, talk for a few minutes, have one person leave early and rejoin, end the call.
+3. Wait for the receipt DMs (up to ~15 minutes: Recall's accurate transcript lags the call). Then export it as a scrubbed fixture:
+   ```sh
+   pnpm tsx --env-file=.env.production.local scripts/capture-export.ts --list
+   pnpm tsx --env-file=.env.production.local scripts/capture-export.ts --bot <recallBotId> --name first-real-meeting
+   ```
+   Names become "Speaker A", emails `speaker-a@example.test`, every spoken word "word", links and titles "redacted". The script refuses to write a file that still contains a name or email it saw, but read `fixtures/recall/first-real-meeting/fixture.json` yourself before committing it.
+4. Run `pnpm test`. The fixture replays through the real pipeline (`tests/recall-fixtures.test.ts`). If it fails, the real payloads differ from the documented ones: that's the point. Fix the adapter, not the fixture.
+5. Check against the captured `retrieveBot`, then tick these off:
+   - [ ] The Retrieve Bot response has **no** `video_mixed` recording (we send `video_mixed_mp4: null`; Recall's docs allow it but don't spell out that it disables video). Also check the Recall dashboard shows no video for the bot.
+   - [ ] The participant events link sits at `recordings[].media_shortcuts.participant_events.data.participant_events_download_url`, and the speaker timeline at `...participant_events.data.speaker_timeline_download_url`.
+   - [ ] The transcript link sits at `recordings[].media_shortcuts.transcript.data.download_url`.
+6. Remove `RECALL_CAPTURE` and redeploy. Delete the synthetic sample (`fixtures/recall/synthetic-sample`) once a real fixture is committed, and delete captured rows with `delete from recall_capture;`.
+
+### 3. Two weeks of daily test meetings
+1. In Google Calendar, create a 10-minute meeting every weekday for two weeks with a Google Meet link and two colleagues (three internal people in total, the minimum for a bot). Create it at least 10 minutes before the first one.
+2. Each day: admit the bot, say something with a decision and an action item in it, answer the poll. Every Monday, check the digest includes last week's test meetings.
+3. At the end, run the report and paste its output below:
+   ```sh
+   pnpm tsx --env-file=.env.production.local scripts/shakedown-report.ts --since <first day> --title "<test meeting title>"
+   ```
+   It gives the admit rate, name-match accuracy (automatic, by a founder, still unmatched), and a row per meeting: bot outcome, receipts, poll answers, extraction, digest inclusion.
+4. Log every failure you saw as a follow-up issue (`.scratch/issues/`, next number), with the date, the meeting, what happened and what you expected. `.scratch/issues/16-shakedown-follow-ups.md` already lists the open questions from the build.
+
+### Results
+
+_Not run yet. Paste the `shakedown-report` output here, with the observed admit rate and name-match accuracy._
+
+---
+
 ## Local development
 
 ```sh

@@ -71,8 +71,8 @@ export interface HoldOptions {
   event?: Partial<GoogleCalendarEvent>;
 }
 
-/** Books the meeting, then plays its bot: admitted at 09:00, call ended, done. Leaves the clock just after the meeting. */
-export async function holdMeeting(id: string, options: HoldOptions = {}) {
+/** Books the meeting on the calendar and lets the cron schedule its bot. Returns the meeting and Recall bot ids. */
+export async function bookMeeting(id: string, options: Pick<HoldOptions, "event"> = {}) {
   fakes.calendar.addEvent(
     calendarEvent({
       id,
@@ -90,6 +90,12 @@ export async function holdMeeting(id: string, options: HoldOptions = {}) {
   await runCron();
   const meeting = (await listMeetings({ includeUnpriced: true })).find((row) => row.title === `Review ${id}`)!;
   const recallBotId = fakes.recall.activeBots.find((bot) => bot.metadata.meetingId === String(meeting.id))!.id;
+  return { meetingId: meeting.id, recallBotId };
+}
+
+/** Books the meeting, then plays its bot: admitted at 09:00, call ended, done. Leaves the clock just after the meeting. */
+export async function holdMeeting(id: string, options: HoldOptions = {}) {
+  const { meetingId, recallBotId } = await bookMeeting(id, options);
 
   vi.setSystemTime(AFTER_MEETING);
   fakes.recall.participantEvents.set(recallBotId, participantEvents(options.stretches ?? everyoneOnTime, MEETING_START));
@@ -100,7 +106,7 @@ export async function holdMeeting(id: string, options: HoldOptions = {}) {
   await deliver(recallWebhook("bot.in_call_recording", recallBotId, { at: MEETING_START }));
   await deliver(recallWebhook("bot.call_ended", recallBotId, { subCode: options.subCode ?? "call_ended_by_host", at: endedAt }));
   await deliver(recallWebhook("bot.done", recallBotId, { at: endedAt }));
-  return { meetingId: meeting.id, recallBotId };
+  return { meetingId, recallBotId };
 }
 
 export async function meetingDetailFor(cookie: string, id: number) {

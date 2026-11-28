@@ -12,7 +12,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "verify:calendar": "tsx --env-file-if-exists=.env.local scripts/verify-calendar.ts",
-    "seed:demo": "tsx --env-file-if-exists=.env.local scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file-if-exists=.env.local scripts/seed-demo.ts",
+    "preflight": "tsx --env-file-if-exists=.env.local scripts/preflight.ts",
+    "capture:export": "tsx --env-file-if-exists=.env.local scripts/capture-export.ts",
+    "shakedown:report": "tsx --env-file-if-exists=.env.local scripts/shakedown-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

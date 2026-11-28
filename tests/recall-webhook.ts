@@ -35,6 +35,19 @@ export function recallWebhook(
   });
 }
 
+/** Signs an exact Recall webhook body, for replaying captured payloads unchanged. */
+export function signedRecallBody(body: string, id = `msg_${++sequence}`) {
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const key = Buffer.from(RECALL_SECRET.replace(/^whsec_/, ""), "base64");
+  const signature = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64");
+  const req = request("/api/recall/webhook", { method: "POST" });
+  return new (req.constructor as typeof Request)(req.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": timestamp, "webhook-signature": `v1,${signature}` },
+    body,
+  });
+}
+
 import type { RecallParticipantEvent } from "@/adapters/types";
 
 let participantSequence = 100;

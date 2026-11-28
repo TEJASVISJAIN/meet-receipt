@@ -324,3 +324,19 @@ export const digestRun = pgTable("digest_run", {
   /** "channel:C0123" or "dm:" plus the founder emails it reached. */
   destination: text("destination").notNull(),
 });
+
+/**
+ * Raw Recall payloads kept for turning a real meeting into test fixtures (shakedown). Only written while
+ * RECALL_CAPTURE=1; `pnpm capture:export` scrubs personal content before anything reaches the repo.
+ */
+export const recallCapture = pgTable(
+  "recall_capture",
+  {
+    id: serial("id").primaryKey(),
+    recallBotId: text("recall_bot_id").notNull(),
+    kind: text("kind", { enum: ["webhook", "retrieve_bot", "participant_events", "transcript", "speaker_timeline"] }).notNull(),
+    body: jsonb("body").notNull(),
+    capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("recall_capture_bot_idx").on(table.recallBotId)],
+);

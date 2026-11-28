@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { recallWebhookEvent } from "@/db/schema";
 import { applyBotStatus } from "@/lib/bots";
+import { capturePayload } from "@/lib/capture";
 import { verifyRecallSignature } from "@/lib/recall-signature";
 
 // Extraction runs after the response (see runAfterResponse) and needs room for a model call.
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
 
   const now = new Date();
   const recallBotId = payload.data?.bot?.id;
+  if (recallBotId) await capturePayload("webhook", recallBotId, payload);
   const outcome =
     payload.event && recallBotId
       ? await applyBotStatus(

@@ -1,0 +1,954 @@
+{
+  "source": "synthetic",
+  "note": "Hand-made in Recall's documented shapes so the replay test runs before a real capture exists. Replace with a real capture (pnpm capture:export) during the shakedown.",
+  "webhooks": [
+    {
+      "event": "bot.joining_call",
+      "data": {
+        "data": {
+          "code": "joining_call",
+          "sub_code": null,
+          "updated_at": "2026-11-27T08:59:00.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    },
+    {
+      "event": "bot.in_waiting_room",
+      "data": {
+        "data": {
+          "code": "in_waiting_room",
+          "sub_code": null,
+          "updated_at": "2026-11-27T08:59:10.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    },
+    {
+      "event": "bot.in_call_not_recording",
+      "data": {
+        "data": {
+          "code": "in_call_not_recording",
+          "sub_code": null,
+          "updated_at": "2026-11-27T08:59:50.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    },
+    {
+      "event": "bot.in_call_recording",
+      "data": {
+        "data": {
+          "code": "in_call_recording",
+          "sub_code": null,
+          "updated_at": "2026-11-27T09:00:00.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    },
+    {
+      "event": "bot.call_ended",
+      "data": {
+        "data": {
+          "code": "call_ended",
+          "sub_code": "call_ended_by_host",
+          "updated_at": "2026-11-27T09:31:00.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    },
+    {
+      "event": "bot.done",
+      "data": {
+        "data": {
+          "code": "done",
+          "sub_code": null,
+          "updated_at": "2026-11-27T09:31:30.000Z"
+        },
+        "bot": {
+          "id": "synthetic-bot",
+          "metadata": {
+            "meetingId": "redacted"
+          }
+        }
+      }
+    }
+  ],
+  "retrieveBot": null,
+  "participantEvents": [
+    {
+      "id": "pe_0_join",
+      "action": "join",
+      "participant": {
+        "id": 100,
+        "name": "Meet Receipt (recording)",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T08:59:00.000Z",
+        "relative": -60
+      }
+    },
+    {
+      "id": "pe_1_join",
+      "action": "join",
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:00:00.000Z",
+        "relative": 0
+      }
+    },
+    {
+      "id": "pe_2_join",
+      "action": "join",
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:02:00.000Z",
+        "relative": 120
+      }
+    },
+    {
+      "id": "pe_3_join",
+      "action": "join",
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:05:00.000Z",
+        "relative": 300
+      }
+    },
+    {
+      "id": "pe_3_leave",
+      "action": "leave",
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:15:00.000Z",
+        "relative": 900
+      }
+    },
+    {
+      "id": "pe_4_join",
+      "action": "join",
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:16:00.000Z",
+        "relative": 960
+      }
+    },
+    {
+      "id": "pe_2_leave",
+      "action": "leave",
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:25:00.000Z",
+        "relative": 1500
+      }
+    },
+    {
+      "id": "pe_1_leave",
+      "action": "leave",
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:30:00.000Z",
+        "relative": 1800
+      }
+    },
+    {
+      "id": "pe_4_leave",
+      "action": "leave",
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:30:00.000Z",
+        "relative": 1800
+      }
+    },
+    {
+      "id": "pe_0_leave",
+      "action": "leave",
+      "participant": {
+        "id": 100,
+        "name": "Meet Receipt (recording)",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-11-27T09:31:00.000Z",
+        "relative": 1860
+      }
+    }
+  ],
+  "transcript": [
+    {
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "language_code": "en",
+      "words": [
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:10.000Z",
+            "relative": 10
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:15.000Z",
+            "relative": 15
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:15.000Z",
+            "relative": 15
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:20.000Z",
+            "relative": 20
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:20.000Z",
+            "relative": 20
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:25.000Z",
+            "relative": 25
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:25.000Z",
+            "relative": 25
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:30.000Z",
+            "relative": 30
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:30.000Z",
+            "relative": 30
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:35.000Z",
+            "relative": 35
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:35.000Z",
+            "relative": 35
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:40.000Z",
+            "relative": 40
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:40.000Z",
+            "relative": 40
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:45.000Z",
+            "relative": 45
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:45.000Z",
+            "relative": 45
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:50.000Z",
+            "relative": 50
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:50.000Z",
+            "relative": 50
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:00:55.000Z",
+            "relative": 55
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:00:55.000Z",
+            "relative": 55
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:00.000Z",
+            "relative": 60
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:00.000Z",
+            "relative": 60
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:05.000Z",
+            "relative": 65
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:05.000Z",
+            "relative": 65
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:10.000Z",
+            "relative": 70
+          }
+        }
+      ]
+    },
+    {
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "language_code": "en",
+      "words": [
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:15.000Z",
+            "relative": 75
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:21.500Z",
+            "relative": 81.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:21.500Z",
+            "relative": 81.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:28.000Z",
+            "relative": 88
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:28.000Z",
+            "relative": 88
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:34.500Z",
+            "relative": 94.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:34.500Z",
+            "relative": 94.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:41.000Z",
+            "relative": 101
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:41.000Z",
+            "relative": 101
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:47.500Z",
+            "relative": 107.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:47.500Z",
+            "relative": 107.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:01:54.000Z",
+            "relative": 114
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:01:54.000Z",
+            "relative": 114
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:00.500Z",
+            "relative": 120.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:00.500Z",
+            "relative": 120.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:07.000Z",
+            "relative": 127
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:07.000Z",
+            "relative": 127
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:13.500Z",
+            "relative": 133.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:13.500Z",
+            "relative": 133.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:20.000Z",
+            "relative": 140
+          }
+        }
+      ]
+    },
+    {
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "language_code": "en",
+      "words": [
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:25.000Z",
+            "relative": 145
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:31.875Z",
+            "relative": 151.875
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:31.875Z",
+            "relative": 151.875
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:38.750Z",
+            "relative": 158.75
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:38.750Z",
+            "relative": 158.75
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:45.625Z",
+            "relative": 165.625
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:45.625Z",
+            "relative": 165.625
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:52.500Z",
+            "relative": 172.5
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:52.500Z",
+            "relative": 172.5
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:02:59.375Z",
+            "relative": 179.375
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:02:59.375Z",
+            "relative": 179.375
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:03:06.250Z",
+            "relative": 186.25
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:03:06.250Z",
+            "relative": 186.25
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:03:13.125Z",
+            "relative": 193.125
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:03:13.125Z",
+            "relative": 193.125
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:03:20.000Z",
+            "relative": 200
+          }
+        }
+      ]
+    },
+    {
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "language_code": "en",
+      "words": [
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:20.000Z",
+            "relative": 320
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:05:26.666Z",
+            "relative": 326.6666666666667
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:26.666Z",
+            "relative": 326.6666666666667
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:05:33.333Z",
+            "relative": 333.3333333333333
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:33.333Z",
+            "relative": 333.3333333333333
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:05:40.000Z",
+            "relative": 340
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:40.000Z",
+            "relative": 340
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:05:46.666Z",
+            "relative": 346.6666666666667
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:46.666Z",
+            "relative": 346.6666666666667
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:05:53.333Z",
+            "relative": 353.3333333333333
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:05:53.333Z",
+            "relative": 353.3333333333333
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:00.000Z",
+            "relative": 360
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:00.000Z",
+            "relative": 360
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:06.666Z",
+            "relative": 366.6666666666667
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:06.666Z",
+            "relative": 366.6666666666667
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:13.333Z",
+            "relative": 373.3333333333333
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:13.333Z",
+            "relative": 373.3333333333333
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:20.000Z",
+            "relative": 380
+          }
+        }
+      ]
+    },
+    {
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "language_code": "en",
+      "words": [
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:40.000Z",
+            "relative": 400
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:45.454Z",
+            "relative": 405.45454545454544
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:45.454Z",
+            "relative": 405.45454545454544
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:50.909Z",
+            "relative": 410.90909090909093
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:50.909Z",
+            "relative": 410.90909090909093
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:06:56.363Z",
+            "relative": 416.3636363636364
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:06:56.363Z",
+            "relative": 416.3636363636364
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:01.818Z",
+            "relative": 421.8181818181818
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:01.818Z",
+            "relative": 421.8181818181818
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:07.272Z",
+            "relative": 427.27272727272725
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:07.272Z",
+            "relative": 427.27272727272725
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:12.727Z",
+            "relative": 432.72727272727275
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:12.727Z",
+            "relative": 432.72727272727275
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:18.181Z",
+            "relative": 438.1818181818182
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:18.181Z",
+            "relative": 438.1818181818182
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:23.636Z",
+            "relative": 443.6363636363636
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:23.636Z",
+            "relative": 443.6363636363636
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:29.090Z",
+            "relative": 449.0909090909091
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:29.090Z",
+            "relative": 449.0909090909091
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:34.545Z",
+            "relative": 454.54545454545456
+          }
+        },
+        {
+          "text": "word",
+          "start_timestamp": {
+            "absolute": "2026-11-27T09:07:34.545Z",
+            "relative": 454.54545454545456
+          },
+          "end_timestamp": {
+            "absolute": "2026-11-27T09:07:40.000Z",
+            "relative": 460
+          }
+        }
+      ]
+    }
+  ],
+  "speakerTimeline": [
+    {
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "start_timestamp": {
+        "absolute": "2026-11-27T09:00:10.000Z",
+        "relative": 10
+      },
+      "end_timestamp": {
+        "absolute": "2026-11-27T09:01:10.000Z",
+        "relative": 70
+      }
+    },
+    {
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "start_timestamp": {
+        "absolute": "2026-11-27T09:01:15.000Z",
+        "relative": 75
+      },
+      "end_timestamp": {
+        "absolute": "2026-11-27T09:02:20.000Z",
+        "relative": 140
+      }
+    },
+    {
+      "participant": {
+        "id": 101,
+        "name": "Speaker A",
+        "is_host": true,
+        "platform": "desktop",
+        "email": null
+      },
+      "start_timestamp": {
+        "absolute": "2026-11-27T09:02:25.000Z",
+        "relative": 145
+      },
+      "end_timestamp": {
+        "absolute": "2026-11-27T09:03:20.000Z",
+        "relative": 200
+      }
+    },
+    {
+      "participant": {
+        "id": 103,
+        "name": "Speaker C",
+        "is_host": false,
+        "platform": "mobile_app",
+        "email": null
+      },
+      "start_timestamp": {
+        "absolute": "2026-11-27T09:05:20.000Z",
+        "relative": 320
+      },
+      "end_timestamp": {
+        "absolute": "2026-11-27T09:06:20.000Z",
+        "relative": 380
+      }
+    },
+    {
+      "participant": {
+        "id": 102,
+        "name": "Speaker B",
+        "is_host": false,
+        "platform": "desktop",
+        "email": null
+      },
+      "start_timestamp": {
+        "absolute": "2026-11-27T09:06:40.000Z",
+        "relative": 400
+      },
+      "end_timestamp": {
+        "absolute": "2026-11-27T09:07:40.000Z",
+        "relative": 460
+      }
+    }
+  ]
+}

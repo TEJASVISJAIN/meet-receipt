@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Google, decodeIdToken } from "arctic";
 import { importPKCS8, SignJWT } from "jose";
 import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackAdapter, SlackUser } from "./types";
+import { capturePayload } from "@/lib/capture";
 import { EXTRACTION_MODEL, EXTRACTION_SYSTEM_PROMPT, ExtractionOutput, extractionUserMessage } from "@/lib/extraction-schema";
 
 function requireEnv(name: string): string {
@@ -144,7 +145,8 @@ const recall: RecallAdapter = {
       metadata: input.metadata,
       chat: { on_bot_join: { send_to: "everyone", message: input.consentMessage, pin: true } },
       recording_config: {
-        transcript: input.recording.transcript ? { provider: { recallai_streaming: {} } } : null,
+        // Accuracy mode (Recall's default) lags the call by 3-10 minutes, which only matters after the meeting.
+        transcript: input.recording.transcript ? { provider: { recallai_streaming: { mode: "prioritize_accuracy" } } } : null,
         participant_events: input.recording.participantEvents ? {} : null,
         video_mixed_mp4: input.recording.video ? {} : null,
         retention: { type: "timed", hours: input.retentionHours },
@@ -164,21 +166,25 @@ const recall: RecallAdapter = {
 
   async getParticipantEvents(botId) {
     const shortcuts = await mediaShortcuts(botId);
-    // Docs place the URL under media_shortcuts; slice 15 confirms against a real response.
-    const url = shortcuts?.participant_events?.data?.participant_events_download_url;
+    // Docs place the URL under media_shortcuts; the first real recording confirms it (SETUP.md, shakedown).
+    const url = readyUrl(shortcuts?.participant_events, shortcuts?.participant_events?.data?.participant_events_download_url);
     if (!url) throw new Error(`Recall participant events for ${botId} not ready`);
-    return downloadPresigned<RecallParticipantEvent[]>(url, `participant events for ${botId}`);
+    const events = await downloadPresigned<RecallParticipantEvent[]>(url, `participant events for ${botId}`);
+    await capturePayload("participant_events", botId, events);
+    return events;
   },
 
   async getTranscript(botId) {
     const shortcuts = await mediaShortcuts(botId);
-    const transcriptUrl = shortcuts?.transcript?.data?.download_url;
-    const timelineUrl = shortcuts?.participant_events?.data?.speaker_timeline_download_url;
+    const transcriptUrl = readyUrl(shortcuts?.transcript, shortcuts?.transcript?.data?.download_url);
+    const timelineUrl = readyUrl(shortcuts?.participant_events, shortcuts?.participant_events?.data?.speaker_timeline_download_url);
     if (!transcriptUrl || !timelineUrl) throw new Error(`Recall transcript for ${botId} not ready`);
     const [transcript, speakerTimeline] = await Promise.all([
       downloadPresigned<RecallTranscriptBlock[]>(transcriptUrl, `transcript for ${botId}`),
       downloadPresigned<RecallSpeakerSegment[]>(timelineUrl, `speaker timeline for ${botId}`),
     ]);
+    await capturePayload("transcript", botId, transcript);
+    await capturePayload("speaker_timeline", botId, speakerTimeline);
     return { transcript, speakerTimeline };
   },
 
@@ -189,16 +195,31 @@ const recall: RecallAdapter = {
   },
 };
 
+interface RecallMediaStatus {
+  status?: { code?: string };
+}
 interface RecallMediaShortcuts {
-  transcript?: { data?: { download_url?: string } };
-  participant_events?: { data?: { participant_events_download_url?: string; speaker_timeline_download_url?: string } };
+  transcript?: RecallMediaStatus & { data?: { download_url?: string } };
+  participant_events?: RecallMediaStatus & { data?: { participant_events_download_url?: string; speaker_timeline_download_url?: string } };
+}
+
+/**
+ * Recall says to read a media object's data only once its status is "done"; the bot can report done
+ * before its media is (transcripts in accuracy mode lag the call by minutes). Not ready throws, and
+ * the calendar cron retries.
+ */
+function readyUrl(media: RecallMediaStatus | undefined, url: string | undefined): string | undefined {
+  if (media?.status?.code && media.status.code !== "done") return undefined;
+  return url;
 }
 
 /** Download links for the bot's latest recording, from Retrieve Bot. */
 async function mediaShortcuts(botId: string): Promise<RecallMediaShortcuts | undefined> {
   const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "GET" });
   if (!response.ok) throw new Error(`Recall retrieve bot ${botId} failed: ${response.status}`);
-  const retrieved = (await response.json()) as { recordings?: { media_shortcuts?: RecallMediaShortcuts }[] };
+  const raw = await response.json();
+  await capturePayload("retrieve_bot", botId, raw);
+  const retrieved = raw as { recordings?: { media_shortcuts?: RecallMediaShortcuts }[] };
   return retrieved.recordings?.at(-1)?.media_shortcuts;
 }
 
