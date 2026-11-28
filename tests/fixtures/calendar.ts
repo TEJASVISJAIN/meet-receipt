@@ -37,3 +37,44 @@ export const meetLink = (code = "abc-defg-hij") => ({
     entryPoints: [{ entryPointType: "video", uri: `https://meet.google.com/${code}` }],
   },
 });
+
+/** Occurrences of a recurring series on the given dates, plus its master event carrying the RRULE. */
+export function recurringSeries(options: {
+  id: string;
+  summary: string;
+  rrule: string;
+  time?: string;
+  minutes?: number;
+  dates: string[];
+  attendeesOn: (date: string) => Attendee[];
+}) {
+  const time = options.time ?? "09:00:00Z";
+  const instances = options.dates.map((date) =>
+    calendarEvent({
+      id: `${options.id}_${date.replaceAll("-", "")}`,
+      iCalUID: `${options.id}@google.com`,
+      recurringEventId: options.id,
+      originalStartTime: { dateTime: `${date}T${time}` },
+      startsAt: `${date}T${time}`,
+      minutes: options.minutes ?? 60,
+      summary: options.summary,
+      attendees: options.attendeesOn(date),
+    }),
+  );
+  const master = calendarEvent({
+    id: options.id,
+    iCalUID: `${options.id}@google.com`,
+    startsAt: `${options.dates[0]}T${time}`,
+    minutes: options.minutes ?? 60,
+    summary: options.summary,
+    recurrence: [`RRULE:${options.rrule}`],
+    attendees: options.attendeesOn(options.dates[0]),
+  });
+  return { instances, master };
+}
+
+/** ISO dates every `stepDays` days, `count` times, ending on or before `last`. */
+export function datesEndingOn(last: string, count: number, stepDays = 7): string[] {
+  const end = Date.parse(`${last}T00:00:00Z`);
+  return Array.from({ length: count }, (_, index) => new Date(end - (count - 1 - index) * stepDays * 86_400_000).toISOString().slice(0, 10));
+}

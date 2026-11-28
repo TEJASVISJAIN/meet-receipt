@@ -89,3 +89,15 @@ export const meetingAttendee = pgTable(
   },
   (table) => [unique("meeting_attendee_unique").on(table.meetingId, table.email)],
 );
+
+/** A recurring calendar series, keyed by Google's recurringEventId. Cost aggregates are computed from its meetings on read. */
+export const series = pgTable("series", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  /** RRULE/EXDATE lines from the series master event; null when it could not be read. */
+  recurrence: text("recurrence").array(),
+  ruleFetchedAt: timestamp("rule_fetched_at", { withTimezone: true }),
+  ruleError: text("rule_error"),
+  /** The calendar the series was last seen on, used to read its master event. */
+  seenOnCalendarOf: text("seen_on_calendar_of").notNull(),
+});

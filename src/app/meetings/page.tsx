@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { listMeetings, type MeetingListItem } from "@/lib/meetings";
@@ -51,8 +52,8 @@ async function Meetings({ searchParams }: { searchParams: PageProps<"/meetings">
         </label>
         <button className="link">Filter</button>
         <span className="muted">
-          Sort: {sort === "cost" ? <strong>cost</strong> : <a href={sortLink("cost")}>cost</a>} ·{" "}
-          {sort === "date" ? <strong>date</strong> : <a href={sortLink("date")}>date</a>}
+          Sort: {sort === "cost" ? <strong>cost</strong> : <Link href={sortLink("cost")}>cost</Link>} ·{" "}
+          {sort === "date" ? <strong>date</strong> : <Link href={sortLink("date")}>date</Link>}
         </span>
       </form>
 
@@ -74,7 +75,7 @@ async function Meetings({ searchParams }: { searchParams: PageProps<"/meetings">
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td className="nowrap">{when.format(new Date(row.scheduledStart))}</td>
-                    <td>{row.title}</td>
+                    <td><Link href={`/meetings/${row.id}`}>{row.title}</Link></td>
                     <td className="num">{usd.format(row.costScheduled)}</td>
                     <td className="num">{row.attendeeCount}</td>
                     <td>{PLATFORM[row.platform]}</td>

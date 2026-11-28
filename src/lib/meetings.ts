@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { meeting, meetingAttendee } from "@/db/schema";
+import { meeting, meetingAttendee, person } from "@/db/schema";
+import { getSeries } from "./series";
 
 export type MeetingSort = "cost" | "date";
 
@@ -68,3 +69,51 @@ export async function listMeetings({ sort = "cost", personEmail, includeUnpriced
 }
 
 export type MeetingListItem = Awaited<ReturnType<typeof listMeetings>>[number];
+
+export async function getMeeting(id: number) {
+  if (!Number.isInteger(id)) return null;
+  const [row] = await db.select().from(meeting).where(eq(meeting.id, id));
+  if (!row) return null;
+  const [attendees, seriesSummary] = await Promise.all([
+    db
+      .select({
+        email: meetingAttendee.email,
+        name: person.name,
+        rsvp: meetingAttendee.rsvp,
+        internal: meetingAttendee.isInternal,
+        scheduledMinutes: meetingAttendee.scheduledMinutes,
+        rateSnapshot: meetingAttendee.rateSnapshot,
+        costScheduled: meetingAttendee.costScheduled,
+        estimated: meetingAttendee.isEstimated,
+      })
+      .from(meetingAttendee)
+      .leftJoin(person, eq(meetingAttendee.personId, person.id))
+      .where(eq(meetingAttendee.meetingId, id))
+      .orderBy(desc(meetingAttendee.costScheduled), asc(meetingAttendee.email)),
+    row.seriesId ? getSeries(row.seriesId) : null,
+  ]);
+  return {
+    id: row.id,
+    title: row.title,
+    organizerEmail: row.organizerEmail,
+    scheduledStart: row.scheduledStart.toISOString(),
+    scheduledEnd: row.scheduledEnd.toISOString(),
+    platform: row.platform,
+    meetUrl: row.meetUrl,
+    priced: row.isPriced,
+    external: row.isExternal,
+    private: row.isPrivate,
+    botEligible: row.botEligible,
+    observed: row.observed,
+    cancelled: row.cancelled,
+    costScheduled: row.costScheduled,
+    estimated: row.isEstimated,
+    attendeeCount: row.attendeeCount,
+    attendees,
+    series: seriesSummary
+      ? { id: seriesSummary.id, title: seriesSummary.title, annualRunRate: seriesSummary.annualRunRate, instancesPerYear: seriesSummary.instancesPerYear }
+      : null,
+  };
+}
+
+export type MeetingDetail = NonNullable<Awaited<ReturnType<typeof getMeeting>>>;

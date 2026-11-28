@@ -85,6 +85,16 @@ async function accessTokenFor(subject: string): Promise<string> {
 }
 
 const calendar: CalendarAdapter = {
+  async getEvent(userEmail, eventId) {
+    const token = await accessTokenFor(userEmail);
+    const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`);
+    url.searchParams.set("fields", "id,iCalUID,status,summary,start,end,recurrence,organizer");
+    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    const body = (await response.json()) as GoogleCalendarEvent & { error?: { message?: string } };
+    if (!response.ok) throw new Error(`Calendar get ${eventId} for ${userEmail} failed: ${body.error?.message ?? response.status}`);
+    return body;
+  },
+
   async listEvents(userEmail, { timeMin, timeMax }) {
     const token = await accessTokenFor(userEmail);
     const events: GoogleCalendarEvent[] = [];

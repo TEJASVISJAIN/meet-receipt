@@ -47,7 +47,7 @@ function event(id: string, summary: string, start: string, minutes: number, invi
     start: { dateTime: start },
     end: { dateTime: new Date(Date.parse(start) + minutes * 60_000).toISOString() },
     organizer: { email: invitees[0] },
-    attendees: invitees.map((address, index) => ({ email: address, responseStatus: address === everyone[5] && invitees.length > 6 ? "declined" : "accepted" })),
+    attendees: invitees.map((address) => ({ email: address, responseStatus: address === everyone[5] && invitees.length > 6 ? "declined" : "accepted" })),
     hangoutLink: `https://meet.google.com/demo-${id.slice(-6)}`,
     conferenceData: { conferenceSolution: { key: { type: "hangoutsMeet" } } },
     ...extra,
@@ -88,6 +88,16 @@ async function main() {
     if (weekday === 5 && day.getUTCDate() <= 7) {
       events.push(event(`allhands_${key}`, "Monthly all-hands", at(day, 8), 60, everyone, { location: "https://acme.zoom.us/j/555", hangoutLink: undefined, conferenceData: undefined }));
     }
+  }
+  const rules: Record<string, string> = {
+    standup: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+    planning: "FREQ=WEEKLY;BYDAY=TH",
+    oneonone: "FREQ=WEEKLY;BYDAY=MO",
+    design: "FREQ=WEEKLY;BYDAY=MO",
+  };
+  for (const [seriesId, rrule] of Object.entries(rules)) {
+    const first = events.find((item) => item.recurringEventId === seriesId)!;
+    fakes.calendar.masters.set(seriesId, { ...first, id: seriesId, recurringEventId: undefined, originalStartTime: undefined, recurrence: [`RRULE:${rrule}`] });
   }
   for (const item of events) fakes.calendar.addEvent(item, (item.attendees ?? []).map((attendee) => attendee.email!).filter((address) => everyone.includes(address)));
 

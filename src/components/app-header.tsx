@@ -1,5 +1,7 @@
+import Link from "next/link";
 const LINKS = [
   { href: "/meetings", label: "Meetings" },
+  { href: "/series", label: "Recurring" },
   { href: "/people", label: "People & rates" },
   { href: "/settings", label: "Settings" },
 ];
@@ -10,9 +12,9 @@ export function AppHeader({ founder, current }: { founder: string; current: stri
       <nav className="nav">
         <span className="eyebrow">Meet Receipt</span>
         {LINKS.map((link) => (
-          <a key={link.href} href={link.href} aria-current={link.href === current ? "page" : undefined}>
+          <Link key={link.href} href={link.href} aria-current={link.href === current ? "page" : undefined}>
             {link.label}
-          </a>
+          </Link>
         ))}
       </nav>
       <form action="/api/auth/logout" method="post">

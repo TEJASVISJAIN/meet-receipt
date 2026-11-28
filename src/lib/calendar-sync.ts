@@ -2,7 +2,7 @@ import { and, eq, notInArray } from "drizzle-orm";
 import { adapters } from "@/adapters";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { db } from "@/db/client";
-import { meeting, meetingAttendee, person, rateBand } from "@/db/schema";
+import { meeting, meetingAttendee, person, rateBand, series } from "@/db/schema";
 import { classify, eventKey, type KnownPerson } from "./classify";
 import { rateFor } from "./rates";
 import { isWorkspaceEmail } from "./roster";
@@ -19,6 +19,7 @@ export interface SyncResult {
   eventsSeen: number;
   meetingsUpserted: number;
   peopleDiscovered: number;
+  seriesRulesRead: number;
   errors: { email: string; message: string }[];
 }
 
@@ -27,11 +28,12 @@ export interface SyncResult {
  * and stores each occurrence with its classification and scheduled cost. Safe to re-run.
  */
 export async function syncCalendars(now = new Date()): Promise<SyncResult> {
-  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, errors: [] };
+  const result: SyncResult = { calendarsPolled: 0, backfilled: 0, eventsSeen: 0, meetingsUpserted: 0, peopleDiscovered: 0, seriesRulesRead: 0, errors: [] };
   result.peopleDiscovered += await ensureFoundersOnRoster();
 
   const calendars = (await db.select().from(person).where(eq(person.active, true))).filter((row) => isWorkspaceEmail(row.email));
   const events = new Map<string, GoogleCalendarEvent>();
+  const seenOn = new Map<string, string>();
 
   for (const owner of calendars) {
     const firstSync = owner.calendarSyncedAt === null;
@@ -44,6 +46,7 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
       for (const event of listed) {
         const key = eventKey(event);
         if (key && !events.has(key)) events.set(key, event);
+        if (event.recurringEventId && !seenOn.has(event.recurringEventId)) seenOn.set(event.recurringEventId, owner.email);
       }
       await db.update(person).set({ calendarSyncedAt: now }).where(eq(person.id, owner.id));
       result.calendarsPolled += 1;
@@ -60,7 +63,39 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   for (const [key, event] of events) {
     if (await upsertMeeting(key, event, pricing, now)) result.meetingsUpserted += 1;
   }
+  result.seriesRulesRead = await refreshSeries(events, seenOn, now);
   return result;
+}
+
+const RULE_REFRESH_MS = DAY;
+
+/** Records each recurring series seen and re-reads its recurrence rule from the master event at most daily. */
+async function refreshSeries(events: Map<string, GoogleCalendarEvent>, seenOn: Map<string, string>, now: Date): Promise<number> {
+  const latestTitle = new Map<string, string>();
+  for (const event of events.values()) {
+    if (event.recurringEventId && event.status !== "cancelled" && event.summary) latestTitle.set(event.recurringEventId, event.summary.trim());
+  }
+  let read = 0;
+  for (const [seriesId, owner] of seenOn) {
+    const [existing] = await db.select().from(series).where(eq(series.id, seriesId));
+    const title = latestTitle.get(seriesId) ?? existing?.title ?? "(no title)";
+    const stale = !existing?.ruleFetchedAt || now.getTime() - existing.ruleFetchedAt.getTime() >= RULE_REFRESH_MS;
+    let rule: { recurrence: string[] | null; ruleError: string | null; ruleFetchedAt: Date } | null = null;
+    if (stale) {
+      try {
+        const master = await adapters().calendar.getEvent(owner, seriesId);
+        rule = { recurrence: master.recurrence ?? null, ruleError: null, ruleFetchedAt: now };
+        read += 1;
+      } catch (error) {
+        rule = { recurrence: existing?.recurrence ?? null, ruleError: error instanceof Error ? error.message : String(error), ruleFetchedAt: now };
+      }
+    }
+    await db
+      .insert(series)
+      .values({ id: seriesId, title, seenOnCalendarOf: owner, ...(rule ?? {}) })
+      .onConflictDoUpdate({ target: series.id, set: { title, seenOnCalendarOf: owner, ...(rule ?? {}) } });
+  }
+  return read;
 }
 
 async function ensureFoundersOnRoster(): Promise<number> {

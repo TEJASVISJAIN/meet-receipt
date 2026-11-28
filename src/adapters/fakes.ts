@@ -18,6 +18,9 @@ class FakeGoogleSignIn {
 class FakeCalendar {
   eventsByUser = new Map<string, GoogleCalendarEvent[]>();
   calls: { userEmail: string; timeMin: string; timeMax: string }[] = [];
+  /** Series master events by id, as `events.get` would return them. */
+  masters = new Map<string, GoogleCalendarEvent>();
+  getEventCalls: { userEmail: string; eventId: string }[] = [];
 
   /** Puts the event on each listed user's calendar, the way Google shows a shared invite. */
   addEvent(event: GoogleCalendarEvent, onCalendarsOf: string[]) {
@@ -25,6 +28,13 @@ class FakeCalendar {
       const events = (this.eventsByUser.get(email) ?? []).filter((existing) => existing.id !== event.id);
       this.eventsByUser.set(email, [...events, event]);
     }
+  }
+
+  async getEvent(userEmail: string, eventId: string) {
+    this.getEventCalls.push({ userEmail, eventId });
+    const master = this.masters.get(eventId);
+    if (!master) throw new Error(`Calendar get ${eventId} failed: Not Found`);
+    return master;
   }
 
   async listEvents(userEmail: string, range: { timeMin: string; timeMax: string }) {

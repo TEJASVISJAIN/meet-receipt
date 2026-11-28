@@ -36,6 +36,8 @@ export interface GoogleCalendarEvent {
     resource?: boolean;
     self?: boolean;
   }[];
+  /** RRULE/EXDATE lines; present only on a recurring series' master event. */
+  recurrence?: string[];
   hangoutLink?: string;
   conferenceData?: {
     conferenceSolution?: { key?: { type?: string } };
@@ -46,6 +48,8 @@ export interface GoogleCalendarEvent {
 export interface CalendarAdapter {
   /** Expanded instances (singleEvents=true), including cancelled ones, for one user's primary calendar. */
   listEvents(userEmail: string, range: { timeMin: string; timeMax: string }): Promise<GoogleCalendarEvent[]>;
+  /** One event by id from the user's primary calendar, used to read a series master's recurrence rule. */
+  getEvent(userEmail: string, eventId: string): Promise<GoogleCalendarEvent>;
 }
 
 export interface RecallAdapter {
