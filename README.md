@@ -7,6 +7,7 @@ A meeting-cost ledger for founders: every internal meeting priced from role rate
 Built in vertical slices (see the build plan below). Done so far:
 
 - **01 Foundation**: Next.js app, Postgres with migrations, founder-only Google sign-in against an allowlist, a settings page, fake adapters for Google, Recall, Slack and the LLM, and a dev-only fixture replay route.
+- **02 Roster and rate bands**: People & rates page. Hourly rate bands (no salaries), Workspace-domain people internal automatically, contractors markable internal, inactive flag, and the single pricing rule: band rate × loaded multiplier, or the median band rate flagged "estimated" when unassigned.
 
 ## Run it
 

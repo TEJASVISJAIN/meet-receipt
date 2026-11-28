@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     return refuse(request, "not_allowed");
   }
 
-  const response = NextResponse.redirect(new URL("/settings", request.url));
+  const response = NextResponse.redirect(new URL("/people", request.url));
   response.cookies.set(SESSION_COOKIE, await createSessionToken(email.toLowerCase()), sessionCookieOptions);
   clearOauthCookies(response);
   return response;

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppHeader, FormStatus } from "@/components/app-header";
 import { requireFounderPage } from "@/lib/page-session";
 import { getSettings } from "@/lib/settings";
 
@@ -21,15 +22,9 @@ async function SettingsForm({ searchParams }: { searchParams: PageProps<"/settin
 
   return (
     <>
-      <header className="topbar">
-        <p className="eyebrow">Meet Receipt</p>
-        <form action="/api/auth/logout" method="post">
-          <span className="muted">{founder}</span> <button className="link">Sign out</button>
-        </form>
-      </header>
+      <AppHeader founder={founder} current="/settings" />
       <h1>Settings</h1>
-      {saved && <p className="notice" role="status">Settings saved.</p>}
-      {typeof error === "string" && <p className="notice error" role="alert">{error}</p>}
+      <FormStatus saved={saved} error={error} />
 
       <form action="/api/settings" method="post" className="settings">
         <fieldset>
