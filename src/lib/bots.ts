@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { adapters } from "@/adapters";
 import { db } from "@/db/client";
+import { runAfterResponse } from "./background";
 import { alert, bot, meeting, person, type BotStatus } from "@/db/schema";
 import { getSettings } from "./settings";
 
@@ -148,6 +149,12 @@ export async function applyBotStatus(change: BotStatusEvent, now: Date): Promise
     // Best effort: a failure is recorded on the bot and retried by the calendar cron.
     const { processFinishedBot } = await import("./attendance");
     await processFinishedBot(row.recallBotId, now);
+    // The model call can take a minute; run it after Recall gets its response.
+    const meetingId = row.meetingId;
+    runAfterResponse(async () => {
+      const { extractMeeting } = await import("./extraction");
+      await extractMeeting(meetingId, new Date());
+    });
   }
   return "applied";
 }

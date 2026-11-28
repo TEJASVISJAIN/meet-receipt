@@ -5,6 +5,9 @@ import { recallWebhookEvent } from "@/db/schema";
 import { applyBotStatus } from "@/lib/bots";
 import { verifyRecallSignature } from "@/lib/recall-signature";
 
+// Extraction runs after the response (see runAfterResponse) and needs room for a model call.
+export const maxDuration = 300;
+
 interface StatusPayload {
   event?: string;
   data?: { data?: { sub_code?: string | null; updated_at?: string }; bot?: { id?: string } };

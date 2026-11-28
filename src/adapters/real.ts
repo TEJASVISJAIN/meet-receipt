@@ -1,15 +1,14 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Google, decodeIdToken } from "arctic";
 import { importPKCS8, SignJWT } from "jose";
 import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackAdapter, SlackUser } from "./types";
+import { EXTRACTION_MODEL, EXTRACTION_SYSTEM_PROMPT, ExtractionOutput, extractionUserMessage } from "@/lib/extraction-schema";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable ${name}. See SETUP.md.`);
   return value;
-}
-
-function notYetBuilt(slice: string): never {
-  throw new Error(`Not implemented yet: arrives in slice ${slice}.`);
 }
 
 const googleSignIn: GoogleSignInAdapter = {
@@ -252,6 +251,27 @@ const slack: SlackAdapter = {
     await slackApi("chat.postMessage", { channel: channel.id, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}) });
   },
 };
-const llm: LlmAdapter = { extract: () => notYetBuilt("09") };
+let anthropicClient: Anthropic | undefined;
+
+const llm: LlmAdapter = {
+  async extract(input) {
+    anthropicClient ??= new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY"), timeout: 120_000 });
+    const response = await anthropicClient.beta.messages.parse({
+      model: EXTRACTION_MODEL,
+      max_tokens: 16000,
+      output_config: { effort: "high", format: betaZodOutputFormat(ExtractionOutput) },
+      // A policy decline is re-run on a fallback model inside the same call.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: EXTRACTION_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: extractionUserMessage(input) }],
+    });
+    if (response.stop_reason === "refusal") {
+      throw new Error(`The model declined to extract${response.stop_details?.category ? ` (${response.stop_details.category})` : ""}.`);
+    }
+    if (response.stop_reason === "max_tokens") throw new Error("The extraction was cut off at the output limit.");
+    return { output: response.parsed_output, model: response.model };
+  },
+};
 
 export const realAdapters: Adapters = { googleSignIn, calendar, recall, slack, llm };

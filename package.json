@@ -15,6 +15,7 @@
     "seed:demo": "tsx --env-file-if-exists=.env.local scripts/seed-demo.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "arctic": "3.7.0",
     "drizzle-orm": "0.45.4",
     "jose": "6.2.17",

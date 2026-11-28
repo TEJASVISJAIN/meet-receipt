@@ -146,6 +146,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         </section>
       )}
 
+      <OutcomeSection extraction={detail.extraction} />
+
       <TranscriptSection transcript={detail.transcript} timezone={timezone} />
 
       <section className="card">
@@ -175,6 +177,64 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
         </div>
       </section>
     </>
+  );
+}
+
+const dueFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+
+/** What came out of the meeting, as extracted from the transcript. Descriptive only: no verdict on its value. */
+function OutcomeSection({ extraction }: { extraction: MeetingDetail["extraction"] }) {
+  if (extraction.status === "none") return null;
+  return (
+    <section className="card outcome">
+      <h2>What came out of it</h2>
+      {extraction.status === "running" && <p className="muted">Reading the transcript for decisions and action items…</p>}
+      {extraction.status === "failed" && (
+        <p className="notice error">
+          Extraction failed: {extraction.error} {extraction.retrying ? "It will be retried automatically." : "No more automatic retries."}
+        </p>
+      )}
+      {extraction.status === "done" && (
+        <>
+          <p>{extraction.summary}</p>
+          <h3>Decisions</h3>
+          {extraction.decisions.length === 0 ? <p className="muted">None recorded.</p> : <ul>{extraction.decisions.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+          <h3>Action items</h3>
+          {extraction.actionItems.length === 0 ? (
+            <p className="muted">None recorded.</p>
+          ) : (
+            <ul>
+              {extraction.actionItems.map((item, index) => (
+                <li key={index}>
+                  {item.text}{" "}
+                  <span className="muted">
+                    — {item.owner ?? "no owner"}
+                    {item.owner && !item.ownerOnRoster && <span className="tag">not on roster</span>}
+                    {item.dueDate && <>, due {dueFormat.format(new Date(`${item.dueDate}T00:00:00Z`))}</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3>Open questions</h3>
+          {extraction.openQuestions.length === 0 ? <p className="muted">None recorded.</p> : <ul>{extraction.openQuestions.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+          {extraction.topics.length > 0 && (
+            <>
+              <h3>Where the time went</h3>
+              <ul className="topics">
+                {extraction.topics.map((topic) => (
+                  <li key={topic.name}>
+                    <span className="topic-bar" style={{ width: `${topic.sharePercent}%` }} />
+                    <span>{topic.name}</span> <span className="muted num">~{topic.sharePercent}%</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="muted small">Extracted from the transcript by {extraction.model}. Speech recognition can mishear; check anything that matters.</p>
+        </>
+      )}
+    </section>
   );
 }
 

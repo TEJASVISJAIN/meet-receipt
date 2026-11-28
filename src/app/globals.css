@@ -130,3 +130,9 @@ td .tag { margin-left: 6px; }
 details summary { cursor: pointer; color: var(--accent); }
 .transcript { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .transcript li { line-height: 1.45; }
+
+.outcome h3 { margin: 16px 0 6px; font-size: 0.95rem; }
+.outcome ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.topics { list-style: none; padding: 0 !important; }
+.topics li { position: relative; padding: 4px 8px; isolation: isolate; }
+.topic-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; z-index: -1; }

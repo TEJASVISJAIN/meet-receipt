@@ -3,11 +3,12 @@
  * calendar sync against the fake calendar. Usage: pnpm seed:demo
  */
 import { fakes, installFakeAdapters } from "@/adapters/fakes";
+import { extractMeeting } from "@/lib/extraction";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { syncCalendars } from "@/lib/calendar-sync";
 import { and, desc, eq, isNotNull, lt, notLike } from "drizzle-orm";
 import { db } from "@/db/client";
-import { bot, meeting, person } from "@/db/schema";
+import { bot, extraction, meeting, person } from "@/db/schema";
 import { processFinishedBot } from "@/lib/attendance";
 import { addPerson, createRateBand, listRateBands, listRoster } from "@/lib/roster";
 
@@ -105,12 +106,12 @@ async function main() {
   const result = await syncCalendars();
   // Only demo calendars count as synced, so real people still get their 90-day backfill later.
   await db.update(person).set({ calendarSyncedAt: null }).where(and(notLike(person.email, "%.demo@%"), isNotNull(person.calendarSyncedAt)));
-  // Play back the last two planning reviews as if a bot recorded them: an overrun, an early leaver,
+  // Play back the last two planning reviews as if a bot recorded them (the same two on every re-run): an overrun, an early leaver,
   // and "Rohan's iPhone" for the founder to match.
   const recorded = await db
     .select()
     .from(meeting)
-    .where(and(eq(meeting.seriesId, "planning"), lt(meeting.scheduledEnd, new Date()), eq(meeting.observed, false)))
+    .where(and(eq(meeting.seriesId, "planning"), lt(meeting.scheduledEnd, new Date())))
     .orderBy(desc(meeting.scheduledStart))
     .limit(2);
   for (const [index, target] of recorded.entries()) {
@@ -163,6 +164,25 @@ async function main() {
       })
       .onConflictDoNothing();
     await processFinishedBot(recallBotId, new Date());
+    // What the model would pull out of that transcript (the fake LLM stands in for Claude here).
+    fakes.llm.nextExtraction = {
+      summary: "The team checked the pricing page launch. Design is finished and checkout changes need two more days, so the launch moves to Thursday. Rohan offered to take the analytics events and Kavya will draft the release notes. Whether existing customers keep their current pricing was left for next week.",
+      decisions: [{ text: "Ship the pricing page on Thursday." }],
+      actionItems: [
+        { text: "Finish the checkout changes.", owner: "Arjun Mehta", dueDate: null },
+        { text: "Add the analytics events for the pricing page.", owner: "Rohan", dueDate: null },
+        { text: "Draft the release notes.", owner: "Kavya Nair", dueDate: new Date(start + 6 * 86_400_000).toISOString().slice(0, 10) },
+      ],
+      openQuestions: [{ text: "Do existing customers keep their current pricing?" }],
+      topics: [
+        { name: "Pricing page status", sharePercent: 55 },
+        { name: "Launch plan and owners", sharePercent: 30 },
+        { name: "Grandfathering customers", sharePercent: 15 },
+      ],
+    };
+    // A re-run's sync may already have extracted this transcript with the generic canned output.
+    await db.delete(extraction).where(eq(extraction.meetingId, target.id));
+    await extractMeeting(target.id, new Date());
   }
 
   console.log(`Seeded demo data: ${result.meetingsUpserted} meetings from ${result.calendarsPolled} calendars, ${recorded.length} recorded. Open /meetings.`);

@@ -1,5 +1,6 @@
 import type { Adapters, CreateBotInput, GoogleCalendarEvent, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackMessage, SlackUser } from "./types";
 import { setAdapters } from "./index";
+import type { ExtractionInput, ExtractionOutput } from "@/lib/extraction-schema";
 
 /** In-memory stand-ins for every external service. Tests read and steer them through `fakes`. */
 class FakeGoogleSignIn {
@@ -113,10 +114,29 @@ class FakeSlack {
 }
 
 class FakeLlm {
-  nextExtraction: unknown = {};
-  async extract() {
-    return this.nextExtraction;
+  /** Returned as the model's output; schema-valid unless a test replaces it. */
+  nextExtraction: unknown = cannedExtraction();
+  model = "claude-opus-5-5";
+  failWith: Error | null = null;
+  calls: ExtractionInput[] = [];
+  async extract(input: ExtractionInput) {
+    this.calls.push(input);
+    if (this.failWith) throw this.failWith;
+    return { output: this.nextExtraction, model: this.model };
   }
+}
+
+export function cannedExtraction(): ExtractionOutput {
+  return {
+    summary: "The team reviewed the planning board and agreed the order of next sprint's work.",
+    decisions: [{ text: "Ship the billing export before the onboarding redesign." }],
+    actionItems: [{ text: "Write the billing export spec.", owner: null, dueDate: null }],
+    openQuestions: [{ text: "Who owns the onboarding redesign after the reorg?" }],
+    topics: [
+      { name: "Sprint priorities", sharePercent: 70 },
+      { name: "Hiring", sharePercent: 30 },
+    ],
+  };
 }
 
 export let fakes = createFakes();

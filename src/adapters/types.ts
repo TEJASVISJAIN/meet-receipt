@@ -1,3 +1,4 @@
+import type { ExtractionInput } from "@/lib/extraction-schema";
 /**
  * The edges of the system. Everything outside the app (Google, Recall, Slack, Anthropic)
  * is reached only through these interfaces, so the whole pipeline can run against fakes.
@@ -127,7 +128,11 @@ export interface SlackAdapter {
 }
 
 export interface LlmAdapter {
-  extract(transcript: string): Promise<unknown>;
+  /**
+   * Runs one transcript through the model with structured outputs. `output` is whatever came back;
+   * the caller validates it. `model` is the model that actually answered (a fallback may have).
+   */
+  extract(input: ExtractionInput): Promise<{ output: unknown; model: string }>;
 }
 
 export interface Adapters {

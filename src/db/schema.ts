@@ -215,3 +215,39 @@ export const transcript = pgTable("transcript", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   purgedAt: timestamp("purged_at", { withTimezone: true }),
 });
+
+export interface StoredActionItem {
+  text: string;
+  /** The owner's name as the model gave it. */
+  ownerName: string | null;
+  /** The roster person it resolved to, when one matched. */
+  ownerPersonId: number | null;
+  /** YYYY-MM-DD, only when a due date was stated. */
+  dueDate: string | null;
+}
+
+export interface StoredTopic {
+  name: string;
+  sharePercent: number;
+}
+
+/**
+ * What a meeting produced, extracted from its transcript. Kept indefinitely: it outlives the transcript.
+ * `running` claims the meeting so the webhook and the cron never pay for the same extraction twice.
+ * A `failed` row stores nothing partial, only the error.
+ */
+export const extraction = pgTable("extraction", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull().unique().references(() => meeting.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["running", "done", "failed"] }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  summary: text("summary"),
+  decisions: jsonb("decisions").$type<string[]>(),
+  actionItems: jsonb("action_items").$type<StoredActionItem[]>(),
+  openQuestions: jsonb("open_questions").$type<string[]>(),
+  topics: jsonb("topics").$type<StoredTopic[]>(),
+  model: text("model"),
+  extractedAt: timestamp("extracted_at", { withTimezone: true }),
+  error: text("error"),
+});

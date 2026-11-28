@@ -7,6 +7,7 @@ import * as people from "@/app/api/people/route";
 import * as rateBands from "@/app/api/rate-bands/route";
 import { fakes } from "@/adapters/fakes";
 import type { GoogleCalendarEvent } from "@/adapters/types";
+import { settleBackgroundWork } from "@/lib/background";
 import { listMeetings } from "@/lib/meetings";
 import { request, signIn } from "./http";
 import { NOW, attendee, calendarEvent, meetLink } from "./fixtures/calendar";
@@ -53,9 +54,11 @@ export async function runCron(at?: Date) {
   return response.json();
 }
 
+/** Delivers a webhook and waits for the work it scheduled after its response (extraction). */
 export async function deliver(webhook: Request) {
   const response = await recallWebhookRoute.POST(new NextRequest(webhook));
   expect(response.status).toBe(200);
+  await settleBackgroundWork();
 }
 
 export const everyoneOnTime: Parameters<typeof participantEvents>[0] = ROSTER.map(([, name]) => [name, MEETING_START, "2026-11-27T09:30:00Z"]);

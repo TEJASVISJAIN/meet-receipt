@@ -111,12 +111,25 @@ curl -s -H "Authorization: Token $RECALL_API_KEY" https://us-west-2.recall.ai/ap
 ## 7. Anthropic (decision and action-item extraction)
 
 1. Go to [console.anthropic.com](https://console.anthropic.com/) → **API Keys → Create key**, then copy it into `ANTHROPIC_API_KEY`.
-2. Set a monthly spend limit under **Billing**. An hour of transcript is about 16k input tokens.
+2. Set a monthly spend limit under **Billing**. An hour of transcript is about 16k input tokens, so each recorded meeting costs roughly $0.10 at Claude Opus 5.5 rates ($4 / $20 per million input / output tokens).
 
 **Verify:**
 ```sh
 curl -s https://api.anthropic.com/v1/models -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" | head -c 200
 ```
+
+Then run the contract test once. It sends a short sample transcript to the real API (a few cents) and checks the decision, owners, due date and open question come back:
+
+```sh
+RUN_LLM_CONTRACT=1 pnpm test tests/extraction.contract.test.ts
+```
+
+**How extraction behaves:**
+- It runs right after Recall's "done" webhook is answered, from the stored transcript. The calendar cron picks up anything missed, three meetings per run.
+- Model `claude-opus-5-5` with structured outputs, so the reply must match the schema. If Claude declines on policy grounds, the API retries on a fallback model in the same call (`fallbacks: "default"`), and the meeting page names whichever model answered.
+- Output that still fails the schema is rejected whole: the meeting shows "Extraction failed" and nothing partial is stored. Failures retry from the cron, three attempts in all.
+- The prompt forbids any judgment of the meeting's value, and no field in the schema can carry one.
+- Extractions are kept after the transcript is purged.
 
 ---
 
