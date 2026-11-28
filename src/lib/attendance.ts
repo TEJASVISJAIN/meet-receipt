@@ -3,6 +3,7 @@ import { adapters } from "@/adapters";
 import type { RecallParticipantEvent } from "@/adapters/types";
 import { db } from "@/db/client";
 import { bot, meeting, meetingAttendee, meetingParticipant, person, rateBand } from "@/db/schema";
+import { recomputeSpeakingShare } from "./speaking-share";
 import { storeTranscript } from "./transcripts";
 import { fromIso, toIso, totalMinutes, union, type Interval } from "./intervals";
 import { matchName, nameTokens, type Candidate } from "./name-match";
@@ -51,6 +52,7 @@ export async function processFinishedBot(recallBotId: string, now: Date): Promis
   if (!unobserved && !row.transcriptFetchedAt) {
     try {
       await storeTranscript(row.meetingId, await adapters().recall.getTranscript(recallBotId), now);
+      await recomputeSpeakingShare(row.meetingId);
     } catch (error) {
       return fail(error);
     }
@@ -199,6 +201,7 @@ export async function resolveParticipant(participantId: number, resolution: { pe
   if (resolution === "external") {
     await db.update(meetingParticipant).set({ personId: null, matchStatus: "external", matchMethod: "manual" }).where(eq(meetingParticipant.id, participantId));
     await recomputeActual(participant.meetingId);
+    await recomputeSpeakingShare(participant.meetingId);
     return true;
   }
 
@@ -214,6 +217,9 @@ export async function resolveParticipant(participantId: number, resolution: { pe
   for (const row of sameName) {
     await db.update(meetingParticipant).set({ personId: target.id, matchStatus: "matched", matchMethod: "manual" }).where(eq(meetingParticipant.id, row.id));
   }
-  for (const meetingId of new Set(sameName.map((row) => row.meetingId))) await recomputeActual(meetingId);
+  for (const meetingId of new Set(sameName.map((row) => row.meetingId))) {
+    await recomputeActual(meetingId);
+    await recomputeSpeakingShare(meetingId);
+  }
   return true;
 }

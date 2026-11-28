@@ -64,6 +64,13 @@
       "when": 1795900708708,
       "tag": "0008_extraction",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795901285283,
+      "tag": "0009_speaking_share",
+      "breakpoints": true
     }
   ]
 }

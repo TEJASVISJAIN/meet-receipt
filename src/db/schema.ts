@@ -251,3 +251,19 @@ export const extraction = pgTable("extraction", {
   extractedAt: timestamp("extracted_at", { withTimezone: true }),
   error: text("error"),
 });
+
+/**
+ * Seconds spoken and share (percent, one decimal) per matched person in a meeting. One row with a
+ * null person is the "unmatched" bucket. Derived from the speaker timeline and kept indefinitely.
+ */
+export const speakingShare = pgTable(
+  "speaking_share",
+  {
+    id: serial("id").primaryKey(),
+    meetingId: integer("meeting_id").notNull().references(() => meeting.id, { onDelete: "cascade" }),
+    personId: integer("person_id").references(() => person.id, { onDelete: "set null" }),
+    seconds: integer("seconds").notNull(),
+    share: numeric("share", { precision: 4, scale: 1, mode: "number" }).notNull(),
+  },
+  (table) => [index("speaking_share_meeting_idx").on(table.meetingId)],
+);

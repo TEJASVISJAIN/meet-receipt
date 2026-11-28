@@ -5,6 +5,7 @@ import { fromIso, totalMinutes } from "./intervals";
 import { latestBotFor } from "./bots";
 import { getSeries } from "./series";
 import { extractionFor } from "./extraction";
+import { speakingShareFor } from "./speaking-share";
 import { transcriptFor } from "./transcripts";
 
 export type MeetingSort = "cost" | "date";
@@ -86,7 +87,7 @@ export async function getMeeting(id: number) {
   if (!Number.isInteger(id)) return null;
   const [row] = await db.select().from(meeting).where(eq(meeting.id, id));
   if (!row) return null;
-  const [attendees, seriesSummary, latestBot, participants, transcriptView, extractionView] = await Promise.all([
+  const [attendees, seriesSummary, latestBot, participants, transcriptView, extractionView, speakingView] = await Promise.all([
     db
       .select({
         email: meetingAttendee.email,
@@ -122,6 +123,7 @@ export async function getMeeting(id: number) {
       .orderBy(asc(meetingParticipant.displayName)),
     transcriptFor(id),
     extractionFor(id),
+    speakingShareFor(id),
   ]);
   return {
     id: row.id,
@@ -158,6 +160,7 @@ export async function getMeeting(id: number) {
     attendees,
     transcript: transcriptView,
     extraction: extractionView,
+    speakingShare: speakingView,
     participants: participants.map(({ intervals, ...participant }) => ({ ...participant, minutes: totalMinutes(fromIso(intervals)) })),
     series: seriesSummary
       ? { id: seriesSummary.id, title: seriesSummary.title, annualRunRate: seriesSummary.annualRunRate, instancesPerYear: seriesSummary.instancesPerYear }

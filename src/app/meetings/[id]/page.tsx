@@ -148,6 +148,8 @@ async function MeetingDetail({ params, searchParams }: { params: PageProps<"/mee
 
       <OutcomeSection extraction={detail.extraction} />
 
+      <SpeakingShareSection speakingShare={detail.speakingShare} />
+
       <TranscriptSection transcript={detail.transcript} timezone={timezone} />
 
       <section className="card">
@@ -234,6 +236,34 @@ function OutcomeSection({ extraction }: { extraction: MeetingDetail["extraction"
           <p className="muted small">Extracted from the transcript by {extraction.model}. Speech recognition can mishear; check anything that matters.</p>
         </>
       )}
+    </section>
+  );
+}
+
+function spoken(seconds: number) {
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+/** Named speaking share: founders (and, from the receipt slice, the organizer) only, never attendees. */
+function SpeakingShareSection({ speakingShare }: { speakingShare: MeetingDetail["speakingShare"] }) {
+  if (!speakingShare) return null;
+  return (
+    <section className="card">
+      <h2>Speaking share</h2>
+      <p className="muted small">Visible to founders and, on their receipt, the organizer. Attendees never see it.</p>
+      {speakingShare.hybridRoomCaveat && (
+        <p className="notice">
+          One name holds most of the speech in a meeting of five or more. People sharing a room microphone all show up as one speaker, so this probably isn&apos;t one person talking.
+        </p>
+      )}
+      <ul className="topics">
+        {speakingShare.speakers.map((speaker) => (
+          <li key={speaker.name ?? "unmatched"}>
+            <span className="topic-bar" style={{ width: `${speaker.share}%` }} />
+            <span>{speaker.name ?? <span className="muted">Unmatched voices</span>}</span> <span className="muted num">{speaker.share}% · {spoken(speaker.seconds)}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

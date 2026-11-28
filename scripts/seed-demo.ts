@@ -4,6 +4,7 @@
  */
 import { fakes, installFakeAdapters } from "@/adapters/fakes";
 import { extractMeeting } from "@/lib/extraction";
+import { recomputeSpeakingShare } from "@/lib/speaking-share";
 import type { GoogleCalendarEvent } from "@/adapters/types";
 import { syncCalendars } from "@/lib/calendar-sync";
 import { and, desc, eq, isNotNull, lt, notLike } from "drizzle-orm";
@@ -164,6 +165,7 @@ async function main() {
       })
       .onConflictDoNothing();
     await processFinishedBot(recallBotId, new Date());
+    await recomputeSpeakingShare(target.id); // a no-op change on a fresh seed; refreshes re-runs
     // What the model would pull out of that transcript (the fake LLM stands in for Claude here).
     fakes.llm.nextExtraction = {
       summary: "The team checked the pricing page launch. Design is finished and checkout changes need two more days, so the launch moves to Thursday. Rohan offered to take the analytics events and Kavya will draft the release notes. Whether existing customers keep their current pricing was left for next week.",
