@@ -1,0 +1,58 @@
+# Runs Meet Receipt's scheduled jobs while the Vercel project is on the Hobby plan, which only allows
+# daily cron jobs. Each step calls a cron route with CRON_SECRET, exactly as Vercel Cron would.
+#
+# This repository is public, so these logs are public: print status codes only, never response
+# bodies (they can contain employee emails).
+#
+# Needs: repository secret CRON_SECRET (same value as in Vercel) and repository variable APP_URL.
+# On Vercel Pro, delete this workflow and restore the "crons" block listed in SETUP.md instead.
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # calendar sync and digest check
+    - cron: "7 * * * *" # Slack linking and closing polls
+    - cron: "37 3 * * *" # transcript purge
+  workflow_dispatch:
+    inputs:
+      route:
+        description: "Cron route to run now"
+        type: choice
+        options: [calendar, digest, slack-users, close-polls, purge-transcripts]
+        default: calendar
+
+concurrency:
+  group: scheduled-jobs-${{ github.event.schedule || inputs.route }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      SCHEDULE: ${{ github.event.schedule }}
+      MANUAL_ROUTE: ${{ inputs.route }}
+    steps:
+      - name: Call cron routes
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL variable and CRON_SECRET secret in the repository settings."
+            exit 1
+          fi
+          case "$SCHEDULE" in
+            "*/15 * * * *") routes="calendar digest" ;;
+            "7 * * * *") routes="slack-users close-polls" ;;
+            "37 3 * * *") routes="purge-transcripts" ;;
+            *) routes="$MANUAL_ROUTE" ;;
+          esac
+          failed=0
+          for route in $routes; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 300 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/$route" || echo "000")
+            echo "/api/cron/$route -> $code"
+            if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then failed=1; fi
+          done
+          exit $failed

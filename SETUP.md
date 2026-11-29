@@ -42,9 +42,21 @@ Put every variable in `.env.local` for local development, and in **Vercel → Pr
 3. Run migrations against it: `vercel env pull .env.production.local`, then `DATABASE_URL=<that url> pnpm db:migrate`.
 4. Add the variables from steps 1 and 2 to Preview and Production.
 
-5. Crons are declared in `vercel.json`. The calendar sync runs every 15 minutes, which needs the **Pro** plan; Hobby allows only one run a day. Vercel sends `CRON_SECRET` as a bearer token automatically.
+5. **Scheduled jobs.** The calendar sync must run every 15 minutes (bots are booked at least 10 minutes ahead).
+   - **Hobby plan (current setup):** Vercel only allows daily crons, so `vercel.json` has none and `.github/workflows/cron.yml` calls the routes instead: calendar and digest every 15 minutes, Slack linking and poll closing hourly, transcript purge daily. It needs the repository secret `CRON_SECRET` (same value as in Vercel) and the repository variable `APP_URL`. GitHub can start scheduled runs 5–30 minutes late, and pauses them in public repos after 60 days without commits. Run one by hand from **Actions → Scheduled jobs → Run workflow**.
+   - **Pro plan:** delete the workflow and put this in `vercel.json`; Vercel then sends `CRON_SECRET` itself:
+     ```json
+     "crons": [
+       { "path": "/api/cron/calendar", "schedule": "*/15 * * * *" },
+       { "path": "/api/cron/digest", "schedule": "*/15 * * * *" },
+       { "path": "/api/cron/slack-users", "schedule": "7 * * * *" },
+       { "path": "/api/cron/close-polls", "schedule": "7 * * * *" },
+       { "path": "/api/cron/purge-transcripts", "schedule": "37 3 * * *" }
+     ]
+     ```
+6. Secrets added to production are stored as **sensitive**: `vercel env pull` writes placeholders for them, so keep your own copy of each key (a password manager) rather than expecting to pull it back.
 
-**Verify:** `https://<deployment>/api/health` returns `{"ok":true,"database":"ok"}`. `/api/dev/simulate` returns 404 in production. Under **Settings → Cron Jobs**, `/api/cron/calendar` is listed. Use **Run** there to trigger the first import instead of waiting.
+**Verify:** `https://<deployment>/api/health` returns `{"ok":true,"database":"ok"}`. `/api/dev/simulate` returns 404 in production. A manual run of the Scheduled jobs workflow shows `200` for each route.
 
 ## 4. Google service account with domain-wide delegation (calendar reading)
 
@@ -150,10 +162,9 @@ Everything above is tested against fakes. This is how you prove it against the r
 
 ### 1. Connect and check
 1. Finish steps 1–7, deploy to Vercel, and run `pnpm db:migrate` against production.
-2. Pull production settings and run the read-only preflight. Every line should be ✓; each ✗ names the step that fixes it:
+2. Run the read-only preflight with the same keys you gave Vercel in `.env.local` (production secrets can't be pulled back down; they come back as placeholders). Every line should be ✓; each ✗ names the step that fixes it:
    ```sh
-   vercel env pull .env.production.local
-   pnpm tsx --env-file=.env.production.local scripts/preflight.ts
+   pnpm preflight
    ```
 3. Sign in at `https://<your-domain>/login`, set rate bands on People & rates, and check Settings (threshold, digest time, timezone).
 
@@ -162,7 +173,7 @@ Everything above is tested against fakes. This is how you prove it against the r
 2. Hold one real Google Meet with three or more colleagues, booked at least 10 minutes ahead. Admit the bot, talk for a few minutes, have one person leave early and rejoin, end the call.
 3. Wait for the receipt DMs (up to ~15 minutes: Recall's accurate transcript lags the call). Then export it as a scrubbed fixture:
    ```sh
-   pnpm tsx --env-file=.env.production.local scripts/capture-export.ts --list
+   pnpm tsx --env-file=.env.production.local scripts/capture-export.ts --list   # needs only DATABASE_URL, which pulls fine
    pnpm tsx --env-file=.env.production.local scripts/capture-export.ts --bot <recallBotId> --name first-real-meeting
    ```
    Names become "Speaker A", emails `speaker-a@example.test`, every spoken word "word", links and titles "redacted". The script refuses to write a file that still contains a name or email it saw, but read `fixtures/recall/first-real-meeting/fixture.json` yourself before committing it.
