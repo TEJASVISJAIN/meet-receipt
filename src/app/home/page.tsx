@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AppHeader, FormStatus } from "@/components/app-header";
 import { usd0 } from "@/components/format";
 import { homeSummary } from "@/lib/home";
+import { setupStatus } from "@/lib/setup-status";
 import { requireFounderPage } from "@/lib/page-session";
 
 export default function HomePage({ searchParams }: PageProps<"/home">) {
@@ -17,7 +18,7 @@ export default function HomePage({ searchParams }: PageProps<"/home">) {
 
 async function Home({ searchParams }: { searchParams: PageProps<"/home">["searchParams"] }) {
   const founder = await requireFounderPage();
-  const [summary, query] = await Promise.all([homeSummary(new Date()), searchParams]);
+  const [summary, query, setup] = await Promise.all([homeSummary(new Date()), searchParams, setupStatus()]);
   const day = new Intl.DateTimeFormat("en-US", { timeZone: summary.timezone, weekday: "short", month: "short", day: "numeric" });
   const { unmatchedNames, unassignedPeople, notInSlack } = summary.todos;
   const expiredCalendars = summary.calendars?.filter((calendar) => calendar.revokedAt) ?? [];
@@ -27,36 +28,58 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
     <>
       <AppHeader founder={founder} current="/home" />
       <FormStatus saved={query.saved} error={query.error} />
-      <h1>This week</h1>
-      <section className="card">
-        <p className="total">
-          {usd0.format(summary.spentSoFar)} <span className="muted">in meetings since {day.format(new Date(summary.weekStart))}, across {summary.meetingsSoFar} priced meetings</span>
-        </p>
-        <p className="muted small">
-          {summary.recordedSoFar} recorded (actual attendance), the rest from calendars.{" "}
-          {summary.meetingsAhead === 0
-            ? "Nothing else is booked for the rest of the week."
-            : `Another ${usd0.format(summary.bookedAhead)} is booked across ${summary.meetingsAhead} ${summary.meetingsAhead === 1 ? "meeting" : "meetings"} for the rest of the week.`}
-        </p>
-        {summary.topMeetings.length === 0 ? (
-          <p className="muted">No priced meetings yet this week.</p>
-        ) : (
-          <ol className="plain">
-            {summary.topMeetings.map((row) => (
-              <li key={row.id}>
-                <Link href={`/meetings/${row.id}`}>{row.title}</Link> <span className="muted">· {day.format(new Date(row.start))} ·</span> <strong>{usd0.format(row.cost)}</strong>
-                {!row.observed && <span className="tag">scheduled</span>}
-              </li>
-            ))}
-          </ol>
-        )}
-        <p className="small"><Link href="/meetings">All meetings</Link> · <Link href="/series">Recurring series</Link></p>
-      </section>
+      {setup.some((step) => !step.done && !step.optional) && <SetupChecklist steps={setup} />}
+
+      <div className="week">
+        <section className="paper-card" aria-labelledby="week-heading">
+          <h1 id="week-heading">This week so far</h1>
+          <p className="muted small">Since {day.format(new Date(summary.weekStart))}. {summary.recordedSoFar} of {summary.meetingsSoFar} recorded; the rest are priced from calendars.</p>
+          {summary.topMeetings.length === 0 ? (
+            <p className="empty">No priced meetings yet this week. They appear here once a calendar is read.</p>
+          ) : (
+            <ol className="ledger-lines">
+              {summary.topMeetings.map((row) => (
+                <li key={row.id}>
+                  <Link href={`/meetings/${row.id}`}>{row.title}</Link>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="money">{usd0.format(row.cost)}</span>
+                  <span className="when muted">{day.format(new Date(row.start))}{!row.observed && ", from the calendar"}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="week-total">
+            <span>Total</span>
+            <span className="leader" aria-hidden="true" />
+            <span className="money">{usd0.format(summary.spentSoFar)}</span>
+          </p>
+          <p className="muted small">
+            {summary.meetingsAhead === 0
+              ? "Nothing else is booked for the rest of the week."
+              : `Still booked this week: ${usd0.format(summary.bookedAhead)} across ${summary.meetingsAhead} ${summary.meetingsAhead === 1 ? "meeting" : "meetings"}.`}
+          </p>
+        </section>
+
+        <aside className="glance" aria-label="Jump to">
+          <Link href="#todos" className={todoCount > 0 ? "glance-item attention" : "glance-item"}>
+            <span className="glance-number">{todoCount}</span>
+            <span>{todoCount === 1 ? "thing to fix" : "things to fix"}</span>
+          </Link>
+          <Link href="/meetings" className="glance-item">
+            <span className="glance-number">{summary.meetingsSoFar + summary.meetingsAhead}</span>
+            <span>priced meetings this week</span>
+          </Link>
+          <Link href="/series" className="glance-item">
+            <span className="glance-number">Series</span>
+            <span>what standing meetings cost a year</span>
+          </Link>
+        </aside>
+      </div>
 
       {summary.calendars && <CalendarsCard calendars={summary.calendars} day={day} />}
 
-      <h2>To-dos {todoCount > 0 && <span className="tag accent">{todoCount}</span>}</h2>
-      {todoCount === 0 && <section className="card"><p className="muted">Nothing to fix. Every name is matched, everyone has a band and is linked to Slack.</p></section>}
+      <h2 id="todos">Things to fix {todoCount > 0 && <span className="count">{todoCount}</span>}</h2>
+      {todoCount === 0 && <section className="card"><p className="muted">Nothing to fix. Every name is matched, everyone has a band, and every calendar is connected.</p></section>}
 
       {expiredCalendars.length > 0 && (
         <section className="card">
@@ -144,7 +167,7 @@ type Calendars = NonNullable<Awaited<ReturnType<typeof homeSummary>>["calendars"
 /** Connected calendars (CALENDAR_ACCESS=connected): what Meet Receipt reads, and a way to add or fix one. */
 function CalendarsCard({ calendars, day }: { calendars: Calendars; day: Intl.DateTimeFormat }) {
   return (
-    <section className="card">
+    <section className="card" id="calendars">
       <h2>Calendars</h2>
       {calendars.length === 0 ? (
         <p>
@@ -173,6 +196,37 @@ function CalendarsCard({ calendars, day }: { calendars: Calendars; day: Intl.Dat
         <button className="button small">{calendars.some((calendar) => calendar.revokedAt) ? "Reconnect a Google Calendar" : calendars.length ? "Connect another Google Calendar" : "Connect your Google Calendar"}</button>
       </form>
       <p className="muted small">Read-only. Google asks you to confirm; if it says the app is unverified, that&apos;s expected while Meet Receipt is in testing, and access then lasts 7 days before you reconnect.</p>
+    </section>
+  );
+}
+
+/** Shown until every required step is done: what's left, why it matters, and where to fix it. */
+function SetupChecklist({ steps }: { steps: Awaited<ReturnType<typeof setupStatus>> }) {
+  const required = steps.filter((step) => !step.optional);
+  const done = required.filter((step) => step.done).length;
+  return (
+    <section className="card setup" aria-labelledby="setup-heading">
+      <div className="setup-head">
+        <h2 id="setup-heading">Get Meet Receipt running</h2>
+        <span className="muted">{done} of {required.length} done</span>
+      </div>
+      <div className="progress" aria-hidden="true"><span style={{ width: `${(done / required.length) * 100}%` }} /></div>
+      <ol className="steps-list">
+        {steps.map((step) => (
+          <li key={step.id} className={step.done ? "done" : undefined}>
+            <span className="mark" aria-label={step.done ? "Done" : "To do"}>{step.done ? "✓" : ""}</span>
+            <div>
+              <strong>{step.title}</strong>{step.optional && <span className="muted"> (optional)</span>}
+              <p className="muted small">{step.detail}</p>
+            </div>
+            {step.action && (
+              <a className="button small secondary" href={step.action.href} {...(step.action.external ? { target: "_blank", rel: "noreferrer" } : {})}>
+                {step.action.label}
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

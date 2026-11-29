@@ -2,14 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
-import { Bricolage_Grotesque, Courier_Prime } from "next/font/google";
 import { Calculator } from "@/components/landing/calculator";
 import { LiveMeter } from "@/components/landing/live-meter";
 import { founderFromToken, SESSION_COOKIE } from "@/lib/session";
 import styles from "./landing.module.css";
-
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", axes: ["wdth", "opsz"] });
-const receipt = Courier_Prime({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-receipt" });
 
 export const metadata: Metadata = {
   title: "Meet Receipt: what your meetings cost, and what came out of them",
@@ -71,7 +67,7 @@ const NEVER = [
 
 export default function LandingPage() {
   return (
-    <div className={`${display.variable} ${receipt.variable} ${styles.page}`}>
+    <div className={styles.page}>
       <header className={styles.nav}>
         <span className={styles.wordmark}>Meet Receipt</span>
         <Suspense fallback={<Link className={styles.navLink} href="/login">Founder sign-in</Link>}>
