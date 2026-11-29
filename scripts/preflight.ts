@@ -11,7 +11,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { realAdapters } from "@/adapters/real";
 import { calendarsToPoll } from "@/lib/calendar-access";
-import { EXTRACTION_MODEL } from "@/lib/extraction-schema";
+import { extractionEffort, extractionModel } from "@/lib/extraction-schema";
 import { decryptSecret, encryptSecret } from "@/lib/token-crypto";
 
 type Result = { step: string; check: string; ok: boolean; detail: string };
@@ -93,8 +93,8 @@ async function main() {
   await check("7", "Anthropic API key", async () => {
     requireVars("ANTHROPIC_API_KEY");
     const client = new Anthropic();
-    const model = await client.models.retrieve(EXTRACTION_MODEL);
-    return `${model.id} available`;
+    const model = await client.models.retrieve(extractionModel());
+    return `${model.id} available, effort ${extractionEffort()}`;
   });
 
   results.sort((a, b) => Number(a.step) - Number(b.step));

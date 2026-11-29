@@ -6,7 +6,7 @@ import { importPKCS8, SignJWT } from "jose";
 import { CalendarAccessRevoked, type CalendarAuth } from "./types";
 import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackAdapter, SlackUser } from "./types";
 import { capturePayload } from "@/lib/capture";
-import { EXTRACTION_MODEL, EXTRACTION_SYSTEM_PROMPT, ExtractionOutput, extractionUserMessage } from "@/lib/extraction-schema";
+import { EXTRACTION_SYSTEM_PROMPT, ExtractionOutput, MODELS_WITH_SERVER_FALLBACK, extractionEffort, extractionModel, extractionUserMessage } from "@/lib/extraction-schema";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -336,13 +336,13 @@ let anthropicClient: Anthropic | undefined;
 const llm: LlmAdapter = {
   async extract(input) {
     anthropicClient ??= new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY"), timeout: 120_000 });
+    const model = extractionModel();
     const response = await anthropicClient.beta.messages.parse({
-      model: EXTRACTION_MODEL,
+      model,
       max_tokens: 16000,
-      output_config: { effort: "high", format: betaZodOutputFormat(ExtractionOutput) },
-      // A policy decline is re-run on a fallback model inside the same call.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      output_config: { effort: extractionEffort(), format: betaZodOutputFormat(ExtractionOutput) },
+      // Where the model supports it, a policy decline is re-run on a fallback model inside the same call.
+      ...(MODELS_WITH_SERVER_FALLBACK.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       system: EXTRACTION_SYSTEM_PROMPT,
       messages: [{ role: "user", content: extractionUserMessage(input) }],
     });

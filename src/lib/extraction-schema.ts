@@ -1,6 +1,23 @@
 import { z } from "zod";
 
-export const EXTRACTION_MODEL = "claude-opus-5-5";
+/**
+ * Which Claude model reads transcripts, and how hard it thinks. Set in the environment so they can change
+ * without a code change: EXTRACTION_MODEL (default claude-sonnet-5) and EXTRACTION_EFFORT (low, medium or
+ * high; default medium). Extraction is a summarizing task, so medium or low is usually enough.
+ */
+export type ExtractionEffort = "low" | "medium" | "high";
+
+export function extractionModel(): string {
+  return process.env.EXTRACTION_MODEL?.trim() || "claude-sonnet-5";
+}
+
+export function extractionEffort(): ExtractionEffort {
+  const value = process.env.EXTRACTION_EFFORT?.trim();
+  return value === "low" || value === "high" ? value : "medium";
+}
+
+/** Models that support the server-side refusal fallback (`fallbacks: "default"`); others run without it. */
+export const MODELS_WITH_SERVER_FALLBACK = new Set(["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2"]);
 
 /**
  * The shape the model must return, enforced by structured outputs. Kept to plain types the API's
