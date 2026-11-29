@@ -112,6 +112,12 @@ class FakeRecall {
   get activeBots() {
     return this.createdBots.filter((bot) => !this.deletedBots.includes(bot.id));
   }
+
+  /** Recall's own status history per bot, for the missed-webhook catch-up. */
+  statusChanges = new Map<string, { code: string; subCode: string | null; at: string }[]>();
+  async getStatusChanges(botId: string) {
+    return this.statusChanges.get(botId) ?? [];
+  }
 }
 
 class FakeSlack {

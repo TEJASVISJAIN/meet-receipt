@@ -230,6 +230,15 @@ const recall: RecallAdapter = {
     return { transcript, speakerTimeline };
   },
 
+  async getStatusChanges(botId) {
+    const response = await recallFetch(`bot/${encodeURIComponent(botId)}/`, { method: "GET" });
+    if (!response.ok) throw new Error(`Recall retrieve bot ${botId} failed: ${response.status}`);
+    const retrieved = (await response.json()) as { status_changes?: { code?: string; sub_code?: string | null; created_at?: string }[] };
+    return (retrieved.status_changes ?? [])
+      .filter((change) => change.code && change.created_at)
+      .map((change) => ({ code: change.code!, subCode: change.sub_code ?? null, at: change.created_at! }));
+  },
+
   async deleteMedia(botId) {
     const response = await recallFetch(`bot/${encodeURIComponent(botId)}/delete_media/`, { method: "POST" });
     // 409: a deletion is already in progress, which is what we want.

@@ -119,6 +119,8 @@ export interface RecallAdapter {
   getTranscript(botId: string): Promise<{ transcript: RecallTranscriptBlock[]; speakerTimeline: RecallSpeakerSegment[] }>;
   /** Permanently deletes everything Recall stored for the bot. */
   deleteMedia(botId: string): Promise<void>;
+  /** The bot's status history from Retrieve Bot, oldest first: for catching up on webhooks that never arrived. */
+  getStatusChanges(botId: string): Promise<{ code: string; subCode: string | null; at: string }[]>;
 }
 
 export interface SlackMessage {

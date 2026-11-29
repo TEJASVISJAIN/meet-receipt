@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, lte } from "drizzle-orm";
 import { adapters } from "@/adapters";
 import { db } from "@/db/client";
 import { runAfterResponse } from "./background";
@@ -119,6 +119,33 @@ export interface BotStatusEvent {
   recallBotId: string;
   subCode: string | null;
   at: Date;
+}
+
+/**
+ * Catches up on status webhooks that never arrived (an endpoint not subscribed to every event, or a
+ * delivery that failed for good): asks Recall for the history of any bot that should be finished by now and
+ * replays it. Replaying is safe because applyBotStatus never moves a bot backwards.
+ */
+export async function catchUpBotStatuses(now: Date): Promise<{ updated: number; errors: { email: string; message: string }[] }> {
+  const stuck = await db
+    .select({ recallBotId: bot.recallBotId, status: bot.status })
+    .from(bot)
+    .innerJoin(meeting, eq(meeting.id, bot.meetingId))
+    .where(and(inArray(bot.status, ["joining", "waiting_room", "in_call", "call_ended"]), lt(meeting.scheduledStart, new Date(now.getTime() - 5 * MINUTE))));
+  let updated = 0;
+  const errors: { email: string; message: string }[] = [];
+  for (const row of stuck) {
+    try {
+      const history = await adapters().recall.getStatusChanges(row.recallBotId);
+      for (const change of history) {
+        const outcome = await applyBotStatus({ event: `bot.${change.code}`, recallBotId: row.recallBotId, subCode: change.subCode, at: new Date(change.at) }, now);
+        if (outcome === "applied") updated += 1;
+      }
+    } catch (error) {
+      errors.push({ email: `bot:${row.recallBotId}`, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { updated, errors };
 }
 
 /** Applies one status webhook. Out-of-order or repeated events never move a bot backwards. */

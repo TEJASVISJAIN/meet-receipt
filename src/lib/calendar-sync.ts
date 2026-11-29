@@ -7,7 +7,7 @@ import { retryUnprocessedBots } from "./attendance";
 import { calendarsToPoll, markCalendarRevoked, type CalendarTarget } from "./calendar-access";
 import { extractPendingMeetings } from "./extraction";
 import { sendReceipts } from "./receipts";
-import { reconcileBots } from "./bots";
+import { catchUpBotStatuses, reconcileBots } from "./bots";
 import { classify, eventKey, type KnownPerson } from "./classify";
 import { sendPreMeetingAlerts } from "./pre-meeting-alerts";
 import { rateFor } from "./rates";
@@ -96,6 +96,9 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   result.botsCreated = bots.created;
   result.botsCancelled = bots.cancelled;
   result.errors.push(...bots.errors);
+
+  const caughtUp = await catchUpBotStatuses(now);
+  result.errors.push(...caughtUp.errors);
 
   const processing = await retryUnprocessedBots(now);
   result.errors.push(...processing.errors);
