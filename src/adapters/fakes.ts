@@ -1,3 +1,4 @@
+import { CalendarAccessRevoked, type CalendarAuth } from "./types";
 import type { Adapters, CreateBotInput, GoogleCalendarEvent, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackMessage, SlackUser } from "./types";
 import { setAdapters } from "./index";
 import type { ExtractionInput, ExtractionOutput } from "@/lib/extraction-schema";
@@ -14,11 +15,26 @@ class FakeGoogleSignIn {
   async exchange() {
     return { email: this.nextEmail, emailVerified: this.nextEmailVerified };
   }
+  /** What the next calendar consent returns; tests change these to simulate a refused or partial consent. */
+  nextRefreshToken: string | null = "refresh-token-1";
+  nextCalendarGranted = true;
+  calendarAuthorizationUrl(state: string) {
+    const url = new URL("https://accounts.google.test/o/oauth2/auth");
+    url.searchParams.set("state", state);
+    url.searchParams.set("scope", "openid email https://www.googleapis.com/auth/calendar.readonly");
+    url.searchParams.set("access_type", "offline");
+    return url;
+  }
+  async exchangeForCalendar() {
+    return { email: this.nextEmail, emailVerified: this.nextEmailVerified, refreshToken: this.nextRefreshToken, calendarGranted: this.nextCalendarGranted };
+  }
 }
 
 class FakeCalendar {
   eventsByUser = new Map<string, GoogleCalendarEvent[]>();
-  calls: { userEmail: string; timeMin: string; timeMax: string }[] = [];
+  calls: { userEmail: string; timeMin: string; timeMax: string; refreshToken?: string }[] = [];
+  /** Refresh tokens Google no longer accepts. */
+  revokedTokens = new Set<string>();
   /** Series master events by id, as `events.get` would return them. */
   masters = new Map<string, GoogleCalendarEvent>();
   getEventCalls: { userEmail: string; eventId: string }[] = [];
@@ -31,15 +47,17 @@ class FakeCalendar {
     }
   }
 
-  async getEvent(userEmail: string, eventId: string) {
+  async getEvent(userEmail: string, eventId: string, auth?: CalendarAuth) {
+    if (auth && this.revokedTokens.has(auth.refreshToken)) throw new CalendarAccessRevoked("revoked");
     this.getEventCalls.push({ userEmail, eventId });
     const master = this.masters.get(eventId);
     if (!master) throw new Error(`Calendar get ${eventId} failed: Not Found`);
     return master;
   }
 
-  async listEvents(userEmail: string, range: { timeMin: string; timeMax: string }) {
-    this.calls.push({ userEmail, ...range });
+  async listEvents(userEmail: string, range: { timeMin: string; timeMax: string }, auth?: CalendarAuth) {
+    if (auth && this.revokedTokens.has(auth.refreshToken)) throw new CalendarAccessRevoked("Google no longer accepts this calendar connection; reconnect it on Home.");
+    this.calls.push({ userEmail, ...range, ...(auth ? { refreshToken: auth.refreshToken } : {}) });
     const [from, to] = [Date.parse(range.timeMin), Date.parse(range.timeMax)];
     return (this.eventsByUser.get(userEmail) ?? []).filter((event) => {
       const start = Date.parse(event.start.dateTime ?? event.start.date ?? "");

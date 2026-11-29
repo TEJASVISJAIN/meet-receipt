@@ -9,7 +9,8 @@ Put every variable in `.env.local` for local development, and in **Vercel → Pr
 | 1 | App basics | `APP_URL`, `SESSION_SECRET`, `FOUNDER_EMAILS`, `CRON_SECRET` | 01 |
 | 2 | Google OAuth client (founder sign-in) | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | 01 |
 | 3 | Vercel project and Postgres | `DATABASE_URL` | 01 |
-| 4 | Google service account with domain-wide delegation | `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_WORKSPACE_DOMAIN` | 03 |
+| 4 | Calendar access: **either** a service account with domain-wide delegation (needs a Workspace admin) | `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_WORKSPACE_DOMAIN` | 03 |
+| 4b | **or** connected calendars (no admin; works with Gmail; for testing) | `CALENDAR_ACCESS=connected`, `TOKEN_ENCRYPTION_KEY` | 03 |
 | 5 | Slack app | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | 05 |
 | 6 | Recall.ai | `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_WEBHOOK_SECRET` | 06 |
 | 7 | Anthropic | `ANTHROPIC_API_KEY` | 09 |
@@ -74,6 +75,21 @@ Domain-wide delegation lets the app read every internal calendar without each pe
 After that, the calendar cron (`/api/cron/calendar`) imports the last 90 days for each person the first time it sees them, then re-checks the last 2 days and next 14 days on every run. New colleagues on your domain join the roster automatically, with no band, the first time they show up as an attendee. Their calendars are polled from the next run on. The founders on the allowlist are the starting point.
 
 > This credential can read every calendar in the company. Store it only in Vercel encrypted env and `.env.local` (gitignored), never in the repo or chat.
+
+## 4b. Connected calendars (no Workspace admin, Gmail works)
+
+Use this instead of step 4 when you don't have a Workspace super admin, or want to test with personal Gmail accounts. Founders connect their own Google Calendar from Home with read-only consent, and Meet Receipt reads only connected calendars. One calendar is usually enough: every meeting you host or are invited to shows its full guest list there.
+
+1. In Vercel, set `CALENDAR_ACCESS=connected` and `TOKEN_ENCRYPTION_KEY` (`openssl rand -hex 32`; it encrypts the stored refresh tokens). Leave `GOOGLE_WORKSPACE_DOMAIN` unset.
+2. In Google Cloud, enable the **Google Calendar API** in the project that holds the OAuth client from step 2.
+3. **APIs & Services → OAuth consent screen**: user type **External**, publishing status **Testing**. Under **Data access**, add the scope `https://www.googleapis.com/auth/calendar.readonly`. Under **Audience → Test users**, add every Google account that will sign in or connect a calendar.
+4. No new redirect URI: connecting returns through `/api/auth/callback`, the one from step 2.
+5. Sign in, then **Home → Connect your Google Calendar**. Google warns the app is unverified; that's expected in Testing (choose Continue). Leave "See your calendars" ticked.
+6. On **People & rates**, add each test colleague and tick **internal**. With no company domain, internal means "on the roster and marked internal"; anyone else in a meeting is an outside guest, and a meeting with an outside guest gets no bot.
+
+**Limits while the app is in Testing:** Google expires these approvals after **7 days**. Home then shows the calendar as "needs reconnecting" and the sync skips it until you reconnect (two clicks). Publishing the app for real needs Google's verification of the calendar scope; for your own company, use step 4 instead.
+
+**Verify:** after connecting, Home shows the calendar with "first read on the next sync"; run **Actions → Scheduled jobs → Run workflow** (calendar) and it shows "read" with a time, and your meetings appear under Meetings.
 
 ## 5. Slack app
 

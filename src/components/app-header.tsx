@@ -1,6 +1,6 @@
 import Link from "next/link";
 const LINKS = [
-  { href: "/", label: "Home" },
+  { href: "/home", label: "Home" },
   { href: "/meetings", label: "Meetings" },
   { href: "/series", label: "Recurring" },
   { href: "/people", label: "People & rates" },

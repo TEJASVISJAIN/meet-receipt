@@ -1,9 +1,10 @@
 import { and, eq, notInArray } from "drizzle-orm";
 import { adapters } from "@/adapters";
-import type { GoogleCalendarEvent } from "@/adapters/types";
+import { CalendarAccessRevoked, type GoogleCalendarEvent } from "@/adapters/types";
 import { db } from "@/db/client";
 import { meeting, meetingAttendee, orgSettings, person, rateBand, series } from "@/db/schema";
 import { retryUnprocessedBots } from "./attendance";
+import { calendarsToPoll, markCalendarRevoked, type CalendarTarget } from "./calendar-access";
 import { extractPendingMeetings } from "./extraction";
 import { sendReceipts } from "./receipts";
 import { reconcileBots } from "./bots";
@@ -34,7 +35,8 @@ export interface SyncResult {
 }
 
 /**
- * Polls every active internal Workspace person's calendar, deduplicates the shared events,
+ * Polls every calendar it can read (every Workspace colleague's with delegation, or the connected ones),
+ * deduplicates the shared events,
  * and stores each occurrence with its classification and scheduled cost. Safe to re-run.
  */
 export async function syncCalendars(now = new Date()): Promise<SyncResult> {
@@ -42,9 +44,9 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
   result.peopleDiscovered += await ensureFoundersOnRoster();
   const { calendarFirstSyncedAt } = await getSettings();
 
-  const calendars = (await db.select().from(person).where(eq(person.active, true))).filter((row) => isWorkspaceEmail(row.email));
+  const calendars = await calendarsToPoll();
   const events = new Map<string, GoogleCalendarEvent>();
-  const seenOn = new Map<string, string>();
+  const seenOn = new Map<string, CalendarTarget>();
 
   for (const owner of calendars) {
     const firstSync = owner.calendarSyncedAt === null;
@@ -53,17 +55,19 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
       timeMax: new Date(now.getTime() + LOOKAHEAD_DAYS * DAY).toISOString(),
     };
     try {
-      const listed = await adapters().calendar.listEvents(owner.email, range);
+      const listed = await adapters().calendar.listEvents(owner.email, range, owner.auth);
       for (const event of listed) {
         const key = eventKey(event);
         if (key && !events.has(key)) events.set(key, event);
-        if (event.recurringEventId && !seenOn.has(event.recurringEventId)) seenOn.set(event.recurringEventId, owner.email);
+        if (event.recurringEventId && !seenOn.has(event.recurringEventId)) seenOn.set(event.recurringEventId, owner);
       }
-      await db.update(person).set({ calendarSyncedAt: now }).where(eq(person.id, owner.id));
+      await db.update(person).set({ calendarSyncedAt: now }).where(eq(person.id, owner.personId));
       result.calendarsPolled += 1;
       if (firstSync) result.backfilled += 1;
     } catch (error) {
-      result.errors.push({ email: owner.email, message: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof CalendarAccessRevoked) await markCalendarRevoked(owner.email, message, now);
+      result.errors.push({ email: owner.email, message });
     }
   }
 
@@ -109,20 +113,21 @@ export async function syncCalendars(now = new Date()): Promise<SyncResult> {
 const RULE_REFRESH_MS = DAY;
 
 /** Records each recurring series seen and re-reads its recurrence rule from the master event at most daily. */
-async function refreshSeries(events: Map<string, GoogleCalendarEvent>, seenOn: Map<string, string>, now: Date): Promise<number> {
+async function refreshSeries(events: Map<string, GoogleCalendarEvent>, seenOn: Map<string, CalendarTarget>, now: Date): Promise<number> {
   const latestTitle = new Map<string, string>();
   for (const event of events.values()) {
     if (event.recurringEventId && event.status !== "cancelled" && event.summary) latestTitle.set(event.recurringEventId, event.summary.trim());
   }
   let read = 0;
-  for (const [seriesId, owner] of seenOn) {
+  for (const [seriesId, target] of seenOn) {
+    const owner = target.email;
     const [existing] = await db.select().from(series).where(eq(series.id, seriesId));
     const title = latestTitle.get(seriesId) ?? existing?.title ?? "(no title)";
     const stale = !existing?.ruleFetchedAt || now.getTime() - existing.ruleFetchedAt.getTime() >= RULE_REFRESH_MS;
     let rule: { recurrence: string[] | null; ruleError: string | null; ruleFetchedAt: Date } | null = null;
     if (stale) {
       try {
-        const master = await adapters().calendar.getEvent(owner, seriesId);
+        const master = await adapters().calendar.getEvent(owner, seriesId, target.auth);
         rule = { recurrence: master.recurrence ?? null, ruleError: null, ruleFetchedAt: now };
         read += 1;
       } catch (error) {

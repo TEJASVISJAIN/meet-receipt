@@ -17,5 +17,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(authorizationUrl);
   response.cookies.set("mr_oauth_state", state, OAUTH_COOKIE);
   response.cookies.set("mr_oauth_verifier", codeVerifier, OAUTH_COOKIE);
+  // A plain sign-in must never be taken for an abandoned "connect calendar" attempt.
+  response.cookies.delete("mr_oauth_purpose");
   return response;
 }

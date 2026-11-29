@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { Google, decodeIdToken } from "arctic";
+import { Google, OAuth2RequestError, decodeIdToken } from "arctic";
+import { createHash } from "node:crypto";
 import { importPKCS8, SignJWT } from "jose";
+import { CalendarAccessRevoked, type CalendarAuth } from "./types";
 import type { Adapters, CalendarAdapter, GoogleCalendarEvent, GoogleSignInAdapter, LlmAdapter, RecallAdapter, RecallParticipantEvent, RecallSpeakerSegment, RecallTranscriptBlock, SlackAdapter, SlackUser } from "./types";
 import { capturePayload } from "@/lib/capture";
 import { EXTRACTION_MODEL, EXTRACTION_SYSTEM_PROMPT, ExtractionOutput, extractionUserMessage } from "@/lib/extraction-schema";
@@ -20,6 +22,25 @@ const googleSignIn: GoogleSignInAdapter = {
     const tokens = await client().validateAuthorizationCode(code, codeVerifier);
     const claims = decodeIdToken(tokens.idToken()) as { email?: string; email_verified?: boolean };
     return { email: claims.email ?? "", emailVerified: claims.email_verified === true };
+  },
+  calendarAuthorizationUrl(state, codeVerifier) {
+    const url = client().createAuthorizationURL(state, codeVerifier, ["openid", "email", CALENDAR_SCOPE]);
+    // Offline access returns a refresh token; prompt=consent makes Google send one even on a reconnect.
+    url.searchParams.set("access_type", "offline");
+    url.searchParams.set("prompt", "consent");
+    return url;
+  },
+  async exchangeForCalendar(code, codeVerifier) {
+    const tokens = await client().validateAuthorizationCode(code, codeVerifier);
+    const claims = decodeIdToken(tokens.idToken()) as { email?: string; email_verified?: boolean };
+    // Google lets people untick individual permissions, so check the calendar scope was actually granted.
+    const granted = tokens.hasScopes() ? tokens.scopes() : [];
+    return {
+      email: claims.email ?? "",
+      emailVerified: claims.email_verified === true,
+      refreshToken: tokens.hasRefreshToken() ? tokens.refreshToken() : null,
+      calendarGranted: granted.includes(CALENDAR_SCOPE),
+    };
   },
 };
 
@@ -55,6 +76,27 @@ function serviceAccountKey(): ServiceAccountKey {
 }
 
 /** Signs a JWT assertion impersonating `subject` and exchanges it for a calendar.readonly access token. */
+/** An access token for a connected calendar, from the founder's own refresh token. */
+async function accessTokenFromRefresh(refreshToken: string): Promise<string> {
+  const cacheKey = `refresh:${createHash("sha256").update(refreshToken).digest("hex")}`;
+  const cached = accessTokens.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+  try {
+    const tokens = await client().refreshAccessToken(refreshToken);
+    accessTokens.set(cacheKey, { token: tokens.accessToken(), expiresAt: tokens.accessTokenExpiresAt().getTime() });
+    return tokens.accessToken();
+  } catch (error) {
+    if (error instanceof OAuth2RequestError && error.code === "invalid_grant") {
+      throw new CalendarAccessRevoked("Google no longer accepts this calendar connection; reconnect it on Home.");
+    }
+    throw error;
+  }
+}
+
+async function calendarToken(subject: string, auth: CalendarAuth): Promise<string> {
+  return auth ? accessTokenFromRefresh(auth.refreshToken) : accessTokenFor(subject);
+}
+
 async function accessTokenFor(subject: string): Promise<string> {
   const cached = accessTokens.get(subject);
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
@@ -85,8 +127,8 @@ async function accessTokenFor(subject: string): Promise<string> {
 }
 
 const calendar: CalendarAdapter = {
-  async getEvent(userEmail, eventId) {
-    const token = await accessTokenFor(userEmail);
+  async getEvent(userEmail, eventId, auth) {
+    const token = await calendarToken(userEmail, auth);
     const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`);
     url.searchParams.set("fields", "id,iCalUID,status,summary,start,end,recurrence,organizer");
     const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
@@ -95,8 +137,8 @@ const calendar: CalendarAdapter = {
     return body;
   },
 
-  async listEvents(userEmail, { timeMin, timeMax }) {
-    const token = await accessTokenFor(userEmail);
+  async listEvents(userEmail, { timeMin, timeMax }, auth) {
+    const token = await calendarToken(userEmail, auth);
     const events: GoogleCalendarEvent[] = [];
     let pageToken: string | undefined;
     do {
@@ -252,6 +294,8 @@ async function slackApi<T>(method: string, body: Record<string, unknown>, attemp
 
 const slack: SlackAdapter = {
   async listUsers() {
+    // Slack is optional. Without a bot token there are no members to link, so nobody is sent a DM.
+    if (!process.env.SLACK_BOT_TOKEN) return [];
     const users: SlackUser[] = [];
     let cursor: string | undefined;
     do {

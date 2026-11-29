@@ -9,7 +9,19 @@ export interface GoogleSignInAdapter {
   authorizationUrl(state: string, codeVerifier: string): URL;
   /** Exchanges an OAuth code for the signed-in user's verified email. */
   exchange(code: string, codeVerifier: string): Promise<{ email: string; emailVerified: boolean }>;
+  /** Consent for read-only calendar access with offline access (a refresh token), for connected calendars. */
+  calendarAuthorizationUrl(state: string, codeVerifier: string): URL;
+  exchangeForCalendar(
+    code: string,
+    codeVerifier: string,
+  ): Promise<{ email: string; emailVerified: boolean; refreshToken: string | null; calendarGranted: boolean }>;
 }
+
+/** How to reach one calendar: delegation impersonates the user; a refresh token is the user's own consent. */
+export type CalendarAuth = { refreshToken: string } | undefined;
+
+/** Google no longer honors a connected calendar's refresh token: the founder has to reconnect. */
+export class CalendarAccessRevoked extends Error {}
 
 /**
  * The subset of a Google Calendar API v3 Event resource the app reads, kept in Google's own
@@ -48,9 +60,9 @@ export interface GoogleCalendarEvent {
 
 export interface CalendarAdapter {
   /** Expanded instances (singleEvents=true), including cancelled ones, for one user's primary calendar. */
-  listEvents(userEmail: string, range: { timeMin: string; timeMax: string }): Promise<GoogleCalendarEvent[]>;
+  listEvents(userEmail: string, range: { timeMin: string; timeMax: string }, auth?: CalendarAuth): Promise<GoogleCalendarEvent[]>;
   /** One event by id from the user's primary calendar, used to read a series master's recurrence rule. */
-  getEvent(userEmail: string, eventId: string): Promise<GoogleCalendarEvent>;
+  getEvent(userEmail: string, eventId: string, auth?: CalendarAuth): Promise<GoogleCalendarEvent>;
 }
 
 /** What the app asks Recall for. The adapter translates this policy into Recall's request shape. */

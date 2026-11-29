@@ -10,7 +10,9 @@ import path from "node:path";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { realAdapters } from "@/adapters/real";
+import { calendarsToPoll } from "@/lib/calendar-access";
 import { EXTRACTION_MODEL } from "@/lib/extraction-schema";
+import { decryptSecret, encryptSecret } from "@/lib/token-crypto";
 
 type Result = { step: string; check: string; ok: boolean; detail: string };
 const results: Result[] = [];
@@ -49,13 +51,27 @@ async function main() {
     return "client configured (sign in at /login to confirm the redirect URI)";
   });
 
-  await check("4", "Calendar access (domain-wide delegation)", async () => {
-    requireVars("GOOGLE_SERVICE_ACCOUNT_KEY", "GOOGLE_WORKSPACE_DOMAIN");
-    const founder = process.env.FOUNDER_EMAILS!.split(",")[0].trim();
-    const now = new Date();
-    const events = await realAdapters.calendar.listEvents(founder, { timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 7 * 86_400_000).toISOString() });
-    return `read ${events.length} events in the next 7 days from the first founder's calendar`;
-  });
+  if (process.env.CALENDAR_ACCESS === "connected") {
+    await check("4", "Calendar access (connected calendars)", async () => {
+      requireVars("TOKEN_ENCRYPTION_KEY", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET");
+      decryptSecret(encryptSecret("check"));
+      const targets = await calendarsToPoll();
+      if (targets.length === 0) throw new Error("no calendar connected yet: sign in and use \"Connect your Google Calendar\" on Home");
+      const now = new Date();
+      for (const target of targets) {
+        await realAdapters.calendar.listEvents(target.email, { timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 7 * 86_400_000).toISOString() }, target.auth);
+      }
+      return `${targets.length} connected calendar(s) readable`;
+    });
+  } else {
+    await check("4", "Calendar access (domain-wide delegation)", async () => {
+      requireVars("GOOGLE_SERVICE_ACCOUNT_KEY", "GOOGLE_WORKSPACE_DOMAIN");
+      const founder = process.env.FOUNDER_EMAILS!.split(",")[0].trim();
+      const now = new Date();
+      const events = await realAdapters.calendar.listEvents(founder, { timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 7 * 86_400_000).toISOString() });
+      return `read ${events.length} events in the next 7 days from the first founder's calendar`;
+    });
+  }
 
   await check("5", "Slack bot token", async () => {
     requireVars("SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET");

@@ -340,3 +340,18 @@ export const recallCapture = pgTable(
   },
   (table) => [index("recall_capture_bot_idx").on(table.recallBotId)],
 );
+
+/**
+ * A Google Calendar a founder connected with their own consent (CALENDAR_ACCESS=connected), for setups
+ * without a Workspace admin. The refresh token is encrypted with TOKEN_ENCRYPTION_KEY. `revokedAt` is set
+ * when Google stops honoring it (revoked, or the 7-day limit on apps in Testing); reconnecting clears it.
+ */
+export const calendarConnection = pgTable("calendar_connection", {
+  id: serial("id").primaryKey(),
+  calendarEmail: text("calendar_email").notNull().unique(),
+  connectedBy: text("connected_by").notNull(),
+  refreshTokenEncrypted: text("refresh_token_encrypted").notNull(),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});

@@ -2,6 +2,7 @@ import { and, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { meeting, rateBand } from "@/db/schema";
 import { nameTokens } from "./name-match";
+import { calendarAccessMode, listCalendarConnections } from "./calendar-access";
 import { listRoster } from "./roster";
 import { getSettings } from "./settings";
 import { listTodos } from "./todos";
@@ -43,10 +44,17 @@ export async function homeSummary(now: Date) {
     .where(and(eq(meeting.isPriced, true), eq(meeting.cancelled, false), gte(meeting.scheduledStart, week.start), lt(meeting.scheduledStart, week.end)));
   const sofar = rows.filter((row) => row.scheduledStart <= now);
   const ahead = rows.filter((row) => row.scheduledStart > now);
-  const [todos, roster, bands] = await Promise.all([listTodos(), listRoster(), db.select({ id: rateBand.id, name: rateBand.name, hourlyRate: rateBand.hourlyRate }).from(rateBand).orderBy(rateBand.hourlyRate)]);
+  const [todos, roster, bands, connections] = await Promise.all([
+    listTodos(),
+    listRoster(),
+    db.select({ id: rateBand.id, name: rateBand.name, hourlyRate: rateBand.hourlyRate }).from(rateBand).orderBy(rateBand.hourlyRate),
+    calendarAccessMode() === "connected" ? listCalendarConnections() : Promise.resolve(null),
+  ]);
 
   return {
     timezone,
+    /** Connected calendars, in CALENDAR_ACCESS=connected mode; null with Workspace delegation. */
+    calendars: connections,
     weekStart: week.start.toISOString(),
     spentSoFar: Math.round(sofar.reduce((sum, row) => sum + effectiveCost(row), 0) * 100) / 100,
     meetingsSoFar: sofar.length,
