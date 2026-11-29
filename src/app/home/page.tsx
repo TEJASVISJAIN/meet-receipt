@@ -65,7 +65,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
             <span className="glance-number">{todoCount}</span>
             <span>{todoCount === 1 ? "thing to fix" : "things to fix"}</span>
           </Link>
-          <Link href="/meetings" className="glance-item">
+          <Link href="/meetings?view=upcoming" className="glance-item">
             <span className="glance-number">{summary.meetingsSoFar + summary.meetingsAhead}</span>
             <span>priced meetings this week</span>
           </Link>

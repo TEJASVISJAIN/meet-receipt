@@ -210,3 +210,19 @@ form.inline select, form.inline input { width: auto; min-width: 12rem; }
 @media (max-width: 480px) {
   .glance { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Meetings: view tabs and the upcoming list ---- */
+
+.tabs { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--border); }
+.tabs a { padding: 8px 14px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.upcoming { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.upcoming-item { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 6px; padding: 12px 16px; }
+.upcoming-item > div { display: grid; gap: 2px; }
+.upcoming-item.booked, .upcoming-item.will_book { border-left-color: var(--accent); }
+.upcoming-item.no_bot { border-left-color: var(--attention); }
+.upcoming-what a { color: var(--text); font-weight: 600; text-decoration: none; }
+.upcoming-what a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .upcoming-item { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
