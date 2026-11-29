@@ -58,6 +58,8 @@ export const settingsInput = z.object({
   consentText: z.string().trim().min(1).max(500),
   founderAllowlist: z.union([emailList, z.array(z.email()).min(1)]),
   transcriptRetentionDays: z.coerce.number().int().min(1).max(30),
+  // Omitted by older clients: keeps the PRD's default of 3.
+  botMinInternal: z.coerce.number().int().min(2, "A meeting needs at least 2 internal people to be priced at all").max(50).default(3),
   // Slack channel ID for the digest when there's more than one founder; blank means none.
   digestChannel: z
     .string()

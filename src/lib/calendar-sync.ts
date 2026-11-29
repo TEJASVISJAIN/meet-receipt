@@ -183,10 +183,11 @@ interface Pricing {
   optedOutSeries: Set<string>;
   allBandRates: number[];
   loadedMultiplier: number;
+  botMinInternal: number;
 }
 
 async function loadPricing(): Promise<Pricing> {
-  const [{ loadedMultiplier }, bands, rows, optedOut] = await Promise.all([
+  const [{ loadedMultiplier, botMinInternal }, bands, rows, optedOut] = await Promise.all([
     getSettings(),
     db.select({ hourlyRate: rateBand.hourlyRate }).from(rateBand),
     db
@@ -200,6 +201,7 @@ async function loadPricing(): Promise<Pricing> {
     optedOutSeries: new Set(optedOut.map((row) => row.id)),
     allBandRates: bands.map((band) => band.hourlyRate),
     loadedMultiplier,
+    botMinInternal,
   };
 }
 
@@ -225,7 +227,7 @@ async function upsertMeeting(key: string, event: GoogleCalendarEvent, pricing: P
   const start = new Date(event.start.dateTime);
   const end = new Date(event.end.dateTime);
   const minutes = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000));
-  const classification = classify(event, (email) => pricing.people.get(email), isWorkspaceEmail);
+  const classification = classify(event, (email) => pricing.people.get(email), isWorkspaceEmail, pricing.botMinInternal);
 
   return db.transaction(async (tx) => {
     const [existing] = await tx.select().from(meeting).where(eq(meeting.eventKey, key));

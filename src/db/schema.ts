@@ -13,6 +13,8 @@ export const orgSettings = pgTable("org_settings", {
   consentText: text("consent_text").notNull(),
   founderAllowlist: text("founder_allowlist").array().notNull(),
   transcriptRetentionDays: integer("transcript_retention_days").notNull().default(30),
+  /** Internal people a Meet call needs before a recording bot is booked. 2 is the floor: below that nothing is priced. */
+  botMinInternal: integer("bot_min_internal").notNull().default(3),
   digestChannel: text("digest_channel"),
   /** Set when the first calendar sync finishes; pre-meeting alerts start after it so connecting doesn't DM about old invites. */
   calendarFirstSyncedAt: timestamp("calendar_first_synced_at", { withTimezone: true }),

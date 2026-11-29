@@ -6,6 +6,7 @@ import * as disconnect from "@/app/api/calendar/disconnect/route";
 import * as login from "@/app/api/auth/login/route";
 import * as people from "@/app/api/people/route";
 import * as rateBands from "@/app/api/rate-bands/route";
+import * as settings from "@/app/api/settings/route";
 import { fakes } from "@/adapters/fakes";
 import { db } from "@/db/client";
 import { calendarConnection } from "@/db/schema";
@@ -13,6 +14,7 @@ import { homeSummary } from "@/lib/home";
 import { listMeetings } from "@/lib/meetings";
 import { cookieHeader, request, signIn } from "./http";
 import { NOW, attendee, calendarEvent, meetLink } from "./fixtures/calendar";
+import { validSettings } from "./fixtures/settings";
 
 /**
  * CALENDAR_ACCESS=connected: no Workspace admin, no service account. A founder connects their own Google
@@ -171,5 +173,17 @@ describe("meetings from a connected Gmail calendar", () => {
     await connectCalendar(FOUNDER);
     expect((await homeSummary(NOW)).calendars?.[0].revokedAt).toBeNull();
     expect((await runCron(new Date(NOW.getTime() + 30 * 60_000))).calendarsPolled).toBe(1);
+  });
+
+  it("books a bot for a two-person meeting once Settings lowers the minimum to 2", async () => {
+    const pair = calendarEvent({ id: "pair", summary: "Pair", startsAt: "2026-11-26T10:00:00Z", minutes: 30, organizer: { email: FOUNDER }, attendees: [FOUNDER, TESTERS[0]].map((email) => attendee(email)), ...meetLink("pai-rrrr-ing") });
+    fakes.calendar.addEvent(pair, [FOUNDER]);
+    await runCron();
+    expect(fakes.recall.createdBots).toHaveLength(0);
+
+    expect((await settings.PUT(request("/api/settings", { method: "PUT", cookie, body: { ...validSettings, founderAllowlist: [FOUNDER], botMinInternal: 1 } }))).status).toBe(400);
+    expect((await settings.PUT(request("/api/settings", { method: "PUT", cookie, body: { ...validSettings, founderAllowlist: [FOUNDER], botMinInternal: 2 } }))).status).toBe(200);
+    await runCron(new Date(NOW.getTime() + 15 * 60_000));
+    expect(fakes.recall.createdBots).toHaveLength(1);
   });
 });

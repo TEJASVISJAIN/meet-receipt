@@ -48,12 +48,14 @@ export function detectPlatform(event: GoogleCalendarEvent): { platform: Platform
 /**
  * The PRD's meeting rules in one place:
  * priced = 2+ internal attendees; external = any non-internal attendee, whatever their RSVP;
- * bot-eligible = priced, 3+ internal, no external, not private, on Google Meet.
+ * bot-eligible = priced, at least `botMinInternal` internal (3 unless Settings says otherwise), no external,
+ * not private, on Google Meet.
  */
 export function classify(
   event: GoogleCalendarEvent,
   lookup: (email: string) => KnownPerson | undefined,
   isWorkspaceEmail: (email: string) => boolean,
+  botMinInternal = 3,
 ): Classification {
   const invitees = event.attendees?.length
     ? event.attendees
@@ -93,7 +95,7 @@ export function classify(
     isPrivate,
     isExternal,
     isPriced,
-    botEligibleByRules: isPriced && internalCount >= 3 && !isExternal && !isPrivate && platform === "meet",
+    botEligibleByRules: isPriced && internalCount >= botMinInternal && !isExternal && !isPrivate && platform === "meet",
   };
 }
 

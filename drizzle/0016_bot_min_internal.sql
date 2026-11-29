@@ -1,0 +1,1 @@
+ALTER TABLE "org_settings" ADD COLUMN "bot_min_internal" integer DEFAULT 3 NOT NULL;

@@ -78,6 +78,11 @@ async function SettingsForm({ searchParams }: { searchParams: PageProps<"/settin
             <textarea name="consentText" rows={3} defaultValue={settings.consentText} required />
           </label>
           <label>
+            Internal people needed for a recording bot
+            <input name="botMinInternal" type="number" min="2" max="50" defaultValue={settings.botMinInternal} required />
+            <small>The bot only joins Google Meet calls with at least this many internal people and no outside guests. 3 by default; 2 is the lowest, since smaller meetings aren&apos;t priced.</small>
+          </label>
+          <label>
             Transcript retention (days, max 30)
             <input name="transcriptRetentionDays" type="number" min="1" max="30" defaultValue={settings.transcriptRetentionDays} required />
           </label>

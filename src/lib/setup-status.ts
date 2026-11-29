@@ -23,7 +23,7 @@ export interface SetupStep {
  */
 export async function setupStatus(): Promise<SetupStep[]> {
   const mode = calendarAccessMode();
-  const [{ timezone }, [{ bands }], [{ colleagues }], [{ calendars }]] = await Promise.all([
+  const [{ timezone, botMinInternal }, [{ bands }], [{ colleagues }], [{ calendars }]] = await Promise.all([
     getSettings(),
     db.select({ bands: count() }).from(rateBand),
     db.select({ colleagues: count() }).from(person).where(and(eq(person.active, true), eq(person.isInternal, true))),
@@ -57,9 +57,9 @@ export async function setupStatus(): Promise<SetupStep[]> {
     {
       id: "colleagues",
       title: "Add colleagues and mark them internal",
-      done: colleagues >= 3,
-      detail: `${colleagues} internal so far. A meeting needs 3 or more internal people, and no outsiders, to get a recording bot.`,
-      action: colleagues >= 3 ? null : { label: "People & rates", href: "/people" },
+      done: colleagues >= botMinInternal,
+      detail: `${colleagues} internal so far. A meeting gets a recording bot with ${botMinInternal} or more internal people and no outsiders (change it in Settings).`,
+      action: colleagues >= botMinInternal ? null : { label: "People & rates", href: "/people" },
     },
     {
       id: "timezone",

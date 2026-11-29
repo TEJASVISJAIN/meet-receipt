@@ -113,6 +113,13 @@
       "when": 1795961388478,
       "tag": "0015_calendar_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795965737983,
+      "tag": "0016_bot_min_internal",
+      "breakpoints": true
     }
   ]
 }
